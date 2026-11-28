@@ -843,6 +843,24 @@ function ciToLabel(ci){
 
 
 
+/* ── 하단 메뉴 숨기기 (유튜브식, 2026-11-28 — 후생동TV와 같은 동작) ──
+   빠르게 아래로 쓸면(120px 아래에서) body.nav-hide → 메뉴가 화면 아래로 미끄러져 내려감(app.css 맨 끝).
+   빠르게 위로 쓸거나 맨 위(24px 이내)로 오면 다시 올라온다. 천천히 스크롤하면 그대로.
+   속도 = 최근 0.12초 이동거리, 기준 NAV_V(px/ms, 0.45 = 초당 450px). 페이지 이동은 맨 위로 가므로 자동으로 보임. */
+(function(){
+  const body=document.querySelector('.app-body'); if(!body) return;
+  const NAV_V=0.45; let on=false, samp=[];
+  const set=v=>{ if(v!==on){ on=v; document.body.classList.toggle('nav-hide',v); } };
+  const onScroll=()=>{
+    const y=Math.max(body.scrollTop,window.scrollY||0), now=performance.now();
+    samp.push([now,y]); while(samp.length>2&&now-samp[0][0]>120) samp.shift();
+    const dt=now-samp[0][0], v=dt>16?(y-samp[0][1])/dt:0;   // +면 아래로
+    if(y<24) set(false); else if(v>NAV_V&&y>120) set(true); else if(v<-NAV_V) set(false);
+  };
+  body.addEventListener('scroll',onScroll,{passive:true});
+  window.addEventListener('scroll',onScroll,{passive:true});
+})();
+
 /* ── 헤더: 스크롤을 내리면 '새벽민턴' 글자·로고를 살짝 줄인다 (2026-11-15) ── */
 (function(){
   const body=document.querySelector('.app-body'), hdr=document.querySelector('.app-header');

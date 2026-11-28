@@ -771,3 +771,12 @@ button.tm-rd:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
 .tm-rd small{display:block;font-size:.64rem;margin-top:1px;color:var(--text-dim)}
 .tm-rd.w small{color:var(--primary)}
 .tm-rd.l b{color:var(--text)}
+
+/* ── 하단 메뉴 숨기기 (유튜브식, 2026-11-28 — 후생동TV와 같은 동작) — core.js가 body.nav-hide를 붙인다 ──
+   내려갈 땐 표준 곡선 0.45초, 올라올 땐 감속 곡선 0.4초로 보이게 미끄러진다(순간이동처럼 보이지 않게).
+   거리 = 막대 높이 + 띄운 높이 + '분석' 원이 위로 튀어나온 만큼. */
+:root{--nav-hide:calc(100% + var(--nav-lift,12px) + 32px)}
+.bottom-nav{transition:transform .4s cubic-bezier(.2,0,0,1)}
+body.nav-hide .bottom-nav{transform:translateY(var(--nav-hide));transition:transform .45s cubic-bezier(.4,0,.2,1)}
+@media (min-width:600px){body.nav-hide .bottom-nav{transform:translateX(-50%) translateY(var(--nav-hide))}}
+@media (prefers-reduced-motion:reduce){.bottom-nav,body.nav-hide .bottom-nav{transition:none}}
