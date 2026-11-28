@@ -850,9 +850,12 @@ function ciToLabel(ci){
 (function(){
   const body=document.querySelector('.app-body'); if(!body) return;
   const NAV_V=0.45; let on=false, samp=[];
+  // 사람이 쓴 스크롤(손가락 끌기·휠·키 뒤 2초, 관성 포함)에만 반응 — 탭 이동 때 위치가 바뀌는 순간 이동을 빠른 스크롤로 읽지 않게(11/28)
+  let userT=0; ['touchmove','wheel','keydown'].forEach(ev=>window.addEventListener(ev,()=>{userT=performance.now()},{capture:true,passive:true}));
   const set=v=>{ if(v!==on){ on=v; document.body.classList.toggle('nav-hide',v); } };
   const onScroll=()=>{
     const y=Math.max(body.scrollTop,window.scrollY||0), now=performance.now();
+    if(now-userT>2000){ samp=[[now,y]]; if(y<24) set(false); return; }
     samp.push([now,y]); while(samp.length>2&&now-samp[0][0]>120) samp.shift();
     const dt=now-samp[0][0], v=dt>16?(y-samp[0][1])/dt:0;   // +면 아래로
     if(y<24) set(false); else if(v>NAV_V&&y>120) set(true); else if(v<-NAV_V) set(false);
