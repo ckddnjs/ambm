@@ -781,3 +781,22 @@ button.tm-rd:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
 body.nav-hide .bottom-nav{transform:translateY(var(--nav-hide));visibility:hidden;transition:transform .45s cubic-bezier(.4,0,.2,1),visibility 0s linear .45s}
 @media (min-width:600px){body.nav-hide .bottom-nav{transform:translateX(-50%) translateY(var(--nav-hide))}}
 @media (prefers-reduced-motion:reduce){.bottom-nav,body.nav-hide .bottom-nav{transition:none}}
+
+/* ── 시상 카드 2안 (2026-11-29): 1위 한 줄 강조 + 선 목록. 이모지·멘트·채운 버튼 없음 ── */
+.aw2-date{font-size:.75rem;color:var(--text-muted)}
+.aw2-hero{display:flex;align-items:center;gap:14px;margin:12px 0 14px}
+.aw2-hero .aw-av{width:56px;height:56px;flex-shrink:0;box-shadow:none;font-size:1.1rem}
+.aw2-hc{display:flex;flex-direction:column;gap:2px;min-width:0}
+.aw2-hr{font-size:.75rem;font-weight:700;color:var(--primary)}
+.aw2-hn{font-size:1.35rem;font-weight:700;color:var(--text);line-height:1.25}
+.aw2-hm{font-size:.8rem;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.aw2-list{border-top:1px solid var(--border)}
+.aw2-list.sub{border-top:none}
+.aw2-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border)}
+.aw2-list.sub .aw2-row{border-bottom:none;padding:8px 0 0}
+.aw2-n{width:18px;font-size:.88rem;font-weight:700;color:var(--text-dim);flex-shrink:0}
+.aw2-list.sub .aw2-n{display:none}
+.aw2-nm{font-size:.95rem;font-weight:700;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aw2-m{margin-left:auto;font-size:.8rem;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.aw2-h{margin-top:18px;font-size:.75rem;color:var(--text-muted)}
+.aw2-btn{display:block;width:100%;margin-top:20px;padding:12px 0;border:1px solid var(--border);border-radius:10px;background:none;color:var(--text);font-family:inherit;font-size:.88rem;cursor:pointer}
