@@ -521,31 +521,37 @@ function _awardTalkHTML(kind,items,seed){
   return `<div class="aw-talk"><div class="aw-face">${face}</div><div class="aw-bubble">${list[(kind==="cheer"?(seed>>>4)+7:seed)%list.length]}<div class="aw-who">${names}</div></div></div>`;
 }
 
-/* 시상 본문 (11/29 시안 2안): 1위 한 줄 강조 → 2~5위 선 목록 → 다른 상은 작은 제목 + 같은 줄. 이모지·멘트·축하 문장 없음 */
-function _awardTossHTML(date,awards){
+/* 토스풍 본문 (11/21 2안): 큰 문장 → 1~3등 리스트 → 나머지 한 줄 → 평화·힘내요 둥근 칸 */
+function _awardTossHTML(date,awards,seed){
   const rec=((window._awardRec||{})[date])||{};
   const cnt=Object.keys(rec).length;
   const dt=date?new Date(date+'T00:00:00'):null;
-  const head=dt?`${dt.getMonth()+1}월 ${dt.getDate()}일 ${'일월화수목금토'[dt.getDay()]}요일${cnt?` · ${cnt}명`:''}`:'';
-  const sgn=d=>`${d>0?'+':''}${+d}`;
-  const meta=(a,full)=>{const r=rec[a.name],p=[];
-    if(r) p.push(`${+r.w}승 ${+r.l}패`,full?`득실 ${sgn(r.d)}`:sgn(r.d));
-    if(+a.cock) p.push(`셔틀 ${+a.cock}`);
-    return p.join(' · ');};
-  const row=(no,a)=>`<div class="aw2-row"><span class="aw2-n">${escHtml(no)}</span><span class="aw2-nm">${escHtml(a.name)}</span><span class="aw2-m">${meta(a)}</span></div>`;
+  const head=dt?`${dt.getMonth()+1}월 ${dt.getDate()}일 ${'일월화수목금토'[dt.getDay()]}요일 새벽${cnt?` · ${cnt}명`:''}`:'';
   const groups=_awardGroups(awards);
   const rankG=groups.filter(g=>_awardKind(g.group)==='rank');
   const main=rankG[0]?rankG[0].items:[];
-  const nos=main.map((a,i)=>_awardRankNo(a,i));
-  let h=head?`<div class="aw2-date">${escHtml(head)}</div>`:'';
-  const heroN=Math.max(1,nos.filter(n=>n==='1').length);
-  main.slice(0,heroN).forEach((a,i)=>{
-    h+=`<div class="aw2-hero">${_awardAvatar(a.name,true)}<div class="aw2-hc"><span class="aw2-hr">${escHtml(nos[i])}위</span><span class="aw2-hn">${escHtml(a.name)}</span><span class="aw2-hm">${meta(a,true)}</span></div></div>`;
-  });
-  const rest=main.slice(heroN);
-  if(rest.length) h+=`<div class="aw2-list">${rest.map((a,i)=>row(nos[i+heroN],a)).join('')}</div>`;
-  groups.filter(g=>g!==rankG[0]).forEach(g=>{
-    h+=`<div class="aw2-h">${escHtml(g.group)}</div><div class="aw2-list sub">${g.items.map(a=>row('',a)).join('')}</div>`;
+  const firsts=main.filter((a,i)=>_awardRankNo(a,i)==='1');
+  const hero=firsts.length?firsts:main.slice(0,1);
+  const cock=a=>+a.cock?`<small class="aw-tk">콕 ${+a.cock}</small>`:'';
+  let h=`<div class="aw-t-date">${escHtml(head)}</div>`;
+  if(hero.length) h+=`<div class="aw-t-big">오늘의 1등은<br><span>${hero.map(a=>escHtml(a.name)).join(' · ')}</span> 님이에요 🎉</div>`;
+  const top=main.slice(0,3), rest=main.slice(3);
+  if(top.length) h+=`<div class="aw-t-list">${top.map((a,i)=>{
+    const no=_awardRankNo(a,i), r=rec[a.name], f=no==='1';
+    return `<div class="aw-t-row${f?' f':''}"><span class="aw-t-n">${escHtml(no)}</span>${_awardAvatar(a.name,f)}<span class="aw-t-nm">${escHtml(a.name)}${cock(a)}</span>${r?`<span class="aw-t-r"><b>${r.w}승 ${r.l}패</b><br>득실 ${r.d>0?'+':''}${r.d}</span>`:''}</div>`;
+  }).join('')}</div>`;
+  const restTxt=rest.map((a,i)=>`${escHtml(_awardRankNo(a,i+3))}등 ${escHtml(a.name)}${+a.cock?` (콕 ${+a.cock})`:''}`);
+  rankG.slice(1).forEach(g=>g.items.forEach(a=>restTxt.push(`${escHtml(g.group)} ${escHtml(a.name)}`)));
+  if(restTxt.length) h+=`<div class="aw-t-more">${restTxt.join(' · ')}</div>`;
+  /* 평화상·힘내요상 (11/21 4안): 1~3등과 같은 줄 모양으로 이어서 — 소제목 → 멘트 한 줄 → 등수·프사·이름·전적 줄 */
+  groups.filter(g=>_awardKind(g.group)!=='rank').forEach(g=>{
+    const kind=_awardKind(g.group), list=AWARD_QUIPS[kind];
+    const q=list[(kind==='cheer'?(seed>>>4)+7:seed)%list.length];
+    h+=`<div class="aw-t-h"><span>${kind==='peace'?'🕊️':'😤'}</span>${escHtml(g.group)}</div><div class="aw-t-q">${q}</div>`;
+    h+=g.items.map(a=>{
+      const m=String(a.prize||'').match(/\d+/), r=rec[a.name];
+      return `<div class="aw-t-row sm"><span class="aw-t-n">${m?`${m[0]}<small>등</small>`:''}</span>${_awardAvatar(a.name)}<span class="aw-t-nm">${escHtml(a.name)}${cock(a)}</span>${r?`<span class="aw-t-r"><b>${r.w}승 ${r.l}패</b><br>득실 ${r.d>0?'+':''}${r.d}</span>`:''}</div>`;
+    }).join('');
   });
   return h;
 }
@@ -651,7 +657,9 @@ async function _teamRound(pid,r,btn){
 function awardPostHTML(p){
   const {date,awards}=_awardParse(p);
   const isAdmin=ME.role==='admin';
-  const secs=awards.length?_awardTossHTML(date,awards):'';
+  const seed=_awardSeed(date||p.id);
+  const total=awards.reduce((s,a)=>s+(+a.cock||0),0);
+  const secs=awards.length?_awardTossHTML(date,awards,seed):'';
   const open=p.id===window._awardLatestId;
   const first=awards[0];
   const peek=first?`${first.prize?escHtml(first.prize)+' ':''}${escHtml(first.name)}${awards.length>1?` 외 ${awards.length-1}명`:''}`:'';
@@ -670,7 +678,8 @@ function awardPostHTML(p){
     </div>
     <div class="aw-body">
     ${secs||'<div style="font-size:.8rem;color:var(--text-muted);padding:8px 0;">수상자 없음</div>'}
-    ${date&&typeof openDateSummaryPage==='function'?`<button class="aw2-btn" onclick="event.stopPropagation();openDateSummaryPage('${escHtml(date)}')">전체 경기 보기</button>`:''}
+    ${total?`<div class="aw-total">콕 총 ${total}개 · 현장 지급</div>`:''}
+    ${date&&typeof openDateSummaryPage==='function'?`<button class="aw-t-btn" onclick="event.stopPropagation();openDateSummaryPage('${escHtml(date)}')">전체 경기 보기</button>`:''}
     </div>
   </div>`;
 }
