@@ -796,3 +796,8 @@ body.nav-hide .bottom-nav{transform:translateY(var(--nav-hide));visibility:hidde
 .sg-dot{top:3px;width:10px;height:10px;border-radius:50%;margin-left:-5px;border:2px solid var(--surface);background:var(--primary)}
 .sg-val{width:34px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;flex-shrink:0}
 .sg-btn{background:var(--bg2);border:1px solid var(--border);border-radius:9999px;padding:8px 20px;font-family:inherit;font-size:.82rem;font-weight:700;color:var(--text-muted);cursor:pointer}
+.sg-g{font-size:.7rem;color:var(--text-dim);width:40px;text-align:right;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+/* 홈 전체 랭킹 종합/실력지수 전환 */
+.rank-tog{display:inline-flex;flex-shrink:0;background:var(--bg2);border:1px solid var(--border);border-radius:9999px;padding:2px}
+.rank-tog span{font-size:.72rem;font-weight:700;padding:4px 10px;border-radius:9999px;color:var(--text-muted);cursor:pointer;white-space:nowrap}
+.rank-tog span.on{background:var(--primary);color:#fff}

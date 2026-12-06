@@ -933,6 +933,12 @@ function renderRankTable(allMatches){
   // profiles는 대시보드 로딩 시 캐시된 것 사용 (매번 DB 재조회 X)
   const users=window._profilesCache||[];
   if(!users.length) return;
+  document.querySelectorAll('#rank-mode-tog span').forEach(el=>el.classList.toggle('on',el.dataset.m===(window._rankMode==='skill'?'skill':'ci')));
+  if(window._rankMode==='skill'&&typeof _sgHomeHTML==='function'){ // 실력지수 보기(skillgrade.js)
+    const w=document.getElementById('rank-table-wrap');
+    if(w) w.innerHTML=_sgHomeHTML(allMatches,w.dataset.expanded==='true');
+    return;
+  }
   const excludedIds=new Set(users.filter(u=>u.exclude_stats).map(u=>u.id));
   const guestModeNames=window._guestModeNamesCache||new Set();
   const userStats={};
