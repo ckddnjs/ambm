@@ -1,16 +1,14 @@
-# 실력 등급(베타) 데이터 만들기
+# 실력 지표(베타) 설정값 추정
 
-분석 탭 "실력 등급" 카드(`skillgrade.js`)가 읽는 `skillgrade-data.js`를 만든다. 서버 없이 PC에서 돌려 결과 파일을 커밋하는 방식(베타).
+분석 탭 "실력 지표" 카드(`skillgrade.js`)는 앱이 시즌 경기로 직접 계산한다. 여기 스크립트는 그 계산에 쓰는 설정값 4개(τ 실력 분포, δ 월별 변화, κ 짝 궁합, s 한 경기 운)를 다시 추정하거나 적중률을 검증할 때만 쓴다.
 
 ```
 cd tools/skill-grade
-python fetch.py          # 승인 경기·프로필을 matches.json/profiles.json으로 받음(공개 anon 키, core.js에서 읽음)
-python export_app.py     # ../../skillgrade-data.js 생성
+python fetch.py     # 승인 경기·프로필을 matches.json/profiles.json으로 받음(공개 anon 키, core.js에서 읽음)
+python bayes.py     # 날짜순 예측 검증(적중률) + 전체 경기로 설정값 추정, 마지막 줄 '+실력 변화+궁합'이 앱 값
 ```
 
-- 필요: Python 3, numpy, scipy
-- 시즌이 바뀌면 `export_app.py`의 `SEASON`, `START`를 고친다. 카드는 데이터 시즌 번호가 앱의 현재 시즌과 같을 때만 보인다.
-- `EXCLUDE`에는 profiles.exclude_stats 회원 이름을 둔다(앱에서도 한 번 더 거른다).
-- `best_lp.npy`(설정값 추정 결과)가 없으면 처음 한 번 몇 분 걸려 추정한다.
-- 모형: `bayes.py` — 득점률 로짓 = 팀 실력 합(월별 랜덤워크) + 짝 궁합 − 상대, 경험적 베이즈. `rank.py`는 기본 집계와 릿지 비교용.
-- 적중률(61.4% / 확신 상위 30% 72.2%, 6~12월 793경기 날짜순 예측)은 2026-12-06 검증값을 `export_app.py`에 적어 둔 것이다.
+- 필요: Python 3, numpy, scipy. 검증까지 몇 분 걸린다.
+- 새 값은 `skillgrade.js`의 `_SG_PAR`(τ·δ·κ·s), 적중률은 `_SG_ACC`에 넣는다. 몇 달에 한 번이면 충분하다.
+- 2026-12-06 값: τ=0.0875 δ=0.0144 κ=0.0025 s=0.950, 적중률 61.4%(6~12월 793경기, 확신 상위 30% 72.2%).
+- 월 번호 기준은 `_SG_ORIGIN`(2026-05). 바꾸면 결과가 조금 달라지니 그대로 둔다.
