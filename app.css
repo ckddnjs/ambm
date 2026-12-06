@@ -784,16 +784,7 @@ body.nav-hide .bottom-nav{transform:translateY(var(--nav-hide));visibility:hidde
 
 /* ── 실력 등급(베타) 카드 — skillgrade.js, 분석 탭 시즌 MVP 아래 ── */
 .sg-beta-tag{flex-shrink:0;font-size:.66rem;font-weight:800;color:var(--primary);border:1px solid var(--border-strong);border-radius:6px;padding:1px 6px;margin-top:1px}
-.sg-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
-.sg-sum>div{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:6px 0}
-.sg-sum b{font-size:.86rem;font-variant-numeric:tabular-nums}
-.sg-badge{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;font-size:.72rem;font-weight:900;flex-shrink:0;box-sizing:border-box}
-.sg-S{background:var(--primary);color:#fff}
-.sg-A{background:rgba(77,159,255,.22);color:var(--primary)}
-.sg-B{background:var(--bg3);color:var(--text-muted)}
-.sg-C{border:1px solid var(--border);color:var(--text-muted)}
-.sg-D{border:1px dashed var(--border);color:var(--text-dim)}
-.sg-row{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--border);font-size:.82rem;cursor:pointer}
+.sg-row{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--border);font-size:.82rem}
 .sg-row.me{background:rgba(41,121,255,.08);border-radius:8px}
 .sg-no{width:18px;text-align:right;color:var(--text-dim);font-size:.72rem;font-variant-numeric:tabular-nums;flex-shrink:0}
 .sg-nm{width:52px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
@@ -801,15 +792,7 @@ body.nav-hide .bottom-nav{transform:translateY(var(--nav-hide));visibility:hidde
 .sg-bar i{position:absolute;display:block}
 .sg-trk{left:0;right:0;top:7px;height:2px;background:var(--border);border-radius:2px}
 .sg-mid{top:1px;height:14px;border-left:1px dashed var(--text-dim)}
-.sg-rng{top:6px;height:4px;border-radius:4px}
-.sg-dot{top:3px;width:10px;height:10px;border-radius:50%;margin-left:-5px;border:2px solid var(--surface)}
-.sg-cS{background:var(--primary)}
-.sg-cA{background:var(--primary-light)}
-.sg-cB{background:var(--text-muted)}
-.sg-cC{background:var(--text-dim)}
-.sg-cD{background:var(--text-dim);opacity:.6}
-.sg-rng.sg-cA{opacity:.8}.sg-rng.sg-cB{opacity:.55}
-.sg-det{display:none;font-size:.72rem;color:var(--text-muted);padding:6px 4px 8px 28px;border-bottom:1px solid var(--border)}
-.sg-det b{color:var(--text)}
-.sg-row.open+.sg-det{display:block}
+.sg-rng{top:6px;height:4px;border-radius:4px;background:var(--primary);opacity:.45}
+.sg-dot{top:3px;width:10px;height:10px;border-radius:50%;margin-left:-5px;border:2px solid var(--surface);background:var(--primary)}
+.sg-val{width:34px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;flex-shrink:0}
 .sg-btn{background:var(--bg2);border:1px solid var(--border);border-radius:9999px;padding:8px 20px;font-family:inherit;font-size:.82rem;font-weight:700;color:var(--text-muted);cursor:pointer}
