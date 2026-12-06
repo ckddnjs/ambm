@@ -842,6 +842,7 @@ function _anAllHTML(opt){
         <div style="display:flex;justify-content:center;padding:10px 0 4px;">
           <button onclick="const d=document.getElementById('an-rank-full');const open=d.style.display==='none';d.style.display=open?'':'none';this.textContent=open?'접기 ▴':'전체 랭킹 보기 ▾';" style="background:var(--bg2);border:1px solid var(--border);border-radius:9999px;padding:8px 20px;font-family:inherit;font-size:.82rem;font-weight:700;color:var(--text-muted);cursor:pointer;">전체 랭킹 보기 ▾</button>
         </div>`, 'CI 종합점수 기준 · 5경기 이상')
+    + (typeof _anSkillGradeHTML==='function'?_anSkillGradeHTML(opt):'')
     + _anSecCard('<svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>시즌 어워드', _anAwardsHTML(d.players), '시즌 전 경기 기준')
     + _anSecCard('<svg class="ic" aria-hidden="true"><use href="#i-swords"/></svg>라이벌 매치', _anRivalsHTML(d.players,d.h2h), '3회 이상 맞붙고 전적이 팽팽한 맞대결')
     + _anSecCard('💚 환상의 파트너 TOP 5',

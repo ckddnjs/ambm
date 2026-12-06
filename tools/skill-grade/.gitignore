@@ -1,0 +1,6 @@
+matches.json
+profiles.json
+*.npy
+__pycache__/
+out.txt
+*.json

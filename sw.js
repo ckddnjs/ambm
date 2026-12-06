@@ -1,4 +1,4 @@
-const CACHE = 'ambm-v134';
+const CACHE = 'ambm-v135';
 const STATIC = [
   '/',
   '/index.html',
@@ -8,6 +8,8 @@ const STATIC = [
   '/feed.js',
   '/register.js',
   '/analysis.js',
+  '/skillgrade.js',
+  '/skillgrade-data.js',
   '/admin.js',
   '/community.js',
   '/tournament.js',
