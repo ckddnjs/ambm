@@ -34,5 +34,5 @@ function _anSkillGradeHTML(opt){
     </div>`:'';
   const inner=`<div class="sg-list">${head}${more}</div>`;
   const note=`숫자 = 보통 팀 상대 10판 중 이기는 판 수 · 베이지안 계층모형 · 적중률 ${D.acc}% · ${D.minGames}경기 이상 · ${String(D.asOf).slice(5).replace('-','/')} 기준`;
-  return _anSecCard('<svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>실력 등급 <span class="sg-beta-tag" style="vertical-align:2px;margin-left:4px;">베타</span>', inner, note);
+  return _anSecCard('<svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>실력 지표 <span class="sg-beta-tag" style="vertical-align:2px;margin-left:4px;">베타</span>', inner, note);
 }
