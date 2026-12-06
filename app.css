@@ -783,8 +783,6 @@ body.nav-hide .bottom-nav{transform:translateY(var(--nav-hide));visibility:hidde
 @media (prefers-reduced-motion:reduce){.bottom-nav,body.nav-hide .bottom-nav{transition:none}}
 
 /* ── 실력 등급(베타) 카드 — skillgrade.js, 분석 탭 시즌 MVP 아래 ── */
-.sg-beta{display:flex;gap:8px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:.74rem;color:var(--text-muted);line-height:1.5;margin-bottom:10px}
-.sg-beta b{color:var(--text)}
 .sg-beta-tag{flex-shrink:0;font-size:.66rem;font-weight:800;color:var(--primary);border:1px solid var(--border-strong);border-radius:6px;padding:1px 6px;margin-top:1px}
 .sg-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
 .sg-sum>div{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:6px 0}
@@ -795,8 +793,6 @@ body.nav-hide .bottom-nav{transform:translateY(var(--nav-hide));visibility:hidde
 .sg-B{background:var(--bg3);color:var(--text-muted)}
 .sg-C{border:1px solid var(--border);color:var(--text-muted)}
 .sg-D{border:1px dashed var(--border);color:var(--text-dim)}
-.sg-axis{position:relative;height:16px;font-size:.66rem;color:var(--text-dim)}
-.sg-axis span{position:absolute;top:0}
 .sg-row{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--border);font-size:.82rem;cursor:pointer}
 .sg-row.me{background:rgba(41,121,255,.08);border-radius:8px}
 .sg-no{width:18px;text-align:right;color:var(--text-dim);font-size:.72rem;font-variant-numeric:tabular-nums;flex-shrink:0}
@@ -817,8 +813,3 @@ body.nav-hide .bottom-nav{transform:translateY(var(--nav-hide));visibility:hidde
 .sg-det b{color:var(--text)}
 .sg-row.open+.sg-det{display:block}
 .sg-btn{background:var(--bg2);border:1px solid var(--border);border-radius:9999px;padding:8px 20px;font-family:inherit;font-size:.82rem;font-weight:700;color:var(--text-muted);cursor:pointer}
-.sg-help{margin-top:10px;font-size:.74rem;color:var(--text-muted);line-height:1.6}
-.sg-help summary{cursor:pointer;font-weight:700;color:var(--text-muted);padding:4px 0}
-.sg-help p{margin-top:6px}
-.sg-help-row{display:flex;align-items:center;gap:8px;padding:3px 0}
-.sg-help-row em{font-style:normal;color:var(--text-dim);margin-left:4px}
