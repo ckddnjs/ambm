@@ -3,66 +3,26 @@
    y = logit(A팀 득점률) = Σ실력(A, 그 달) + 궁합(A짝) − Σ실력(B, 그 달) − 궁합(B짝) + 잡음
    실력: 처음 N(0,τ²), 달마다 N(0,δ²)씩 변함 / 궁합 N(0,κ²) / 잡음 N(0, s²·4/총득점)
    τ·δ·κ·s는 전체 경기로 미리 추정한 값(tools/skill-grade/bayes.py, 2026-12-06)을 고정해 쓴다.
-   사후평균·분산은 경기 수 크기 행렬의 촐레스키 분해 한 번으로 정확히 구한다.
+   계산 본체는 lib/skill_core.js(MCP 예상 승률·팀 편성과 공용).
    오른쪽 숫자: 보통 팀을 상대로 10판 중 이기는 판 수. 점=추정 실력, 선=95% 범위. */
 const _SG_PAR={tau:0.08750628,dl:0.0143731,ka:0.00247875,s:0.95046261};
 const _SG_ORIGIN=[2026,5];   // 월 번호 0 = 2026-05 (첫 경기 달)
 const _SG_ACC=61.4, _SG_MIN=10;
 let _sgMemo={key:'',rows:null};
 
-function _sgPhi(x){ // 표준정규 누적분포
-  const t=1/(1+0.2316419*Math.abs(x)), d=0.3989422804*Math.exp(-x*x/2);
-  const p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));
-  return x>0?1-p:p;
-}
-
+/* 계산은 lib/skill_core.js(MCP 서버와 공용) */
 function _sgCompute(matches){
-  const P=_SG_PAR, users=window._profilesCache||[];
+  const SC=globalThis.SKILL_CORE, users=window._profilesCache||[];
   const nameOf={}; users.forEach(u=>{ if(u.id) nameOf[u.id]=u.name; });
-  const mon=d=>{const y=+d.slice(0,4), m=+d.slice(5,7); return (y-_SG_ORIGIN[0])*12+(m-_SG_ORIGIN[1]);};
-  const key=(id,nm)=>id?id:'g:'+(nm||'?');
-  const G=[];
-  matches.forEach(m=>{
-    const sa=+m.score_a, sb=+m.score_b, d=String(m.match_date||'').slice(0,10);
-    if(!d||!(sa+sb>0)) return;
-    const a=[key(m.a1_id,m.a1_name),key(m.a2_id,m.a2_name)], b=[key(m.b1_id,m.b1_name),key(m.b2_id,m.b2_name)];
-    const sh=(sa+.5)/(sa+sb+1);
-    G.push({t:mon(d),a,b,pa:[...a].sort().join('|'),pb:[...b].sort().join('|'),y:Math.log(sh/(1-sh)),n:sa+sb});
-  });
-  const N=G.length; if(!N) return [];
-  const kT=(t,u)=>P.tau*P.tau+P.dl*P.dl*Math.min(t,u), ka2=P.ka*P.ka;
-  // 공분산 C = XΣXᵀ + 잡음
-  const C=new Float64Array(N*N);
-  for(let i=0;i<N;i++){ const g=G[i];
-    for(let j=i;j<N;j++){ const h=G[j]; let c=0;
-      const k=kT(g.t,h.t);
-      for(const p of g.a){ if(p===h.a[0]||p===h.a[1]) c+=k; if(p===h.b[0]||p===h.b[1]) c-=k; }
-      for(const p of g.b){ if(p===h.a[0]||p===h.a[1]) c-=k; if(p===h.b[0]||p===h.b[1]) c+=k; }
-      if(g.pa===h.pa) c+=ka2; if(g.pa===h.pb) c-=ka2; if(g.pb===h.pa) c-=ka2; if(g.pb===h.pb) c+=ka2;
-      if(i===j) c+=P.s*P.s*4/g.n;
-      C[i*N+j]=c; C[j*N+i]=c; } }
-  // 촐레스키 C = L Lᵀ (아래삼각, 제자리)
-  for(let j=0;j<N;j++){
-    let d=C[j*N+j]; for(let k=0;k<j;k++) d-=C[j*N+k]*C[j*N+k];
-    d=Math.sqrt(Math.max(d,1e-12)); C[j*N+j]=d;
-    for(let i=j+1;i<N;i++){ let v=C[i*N+j]; for(let k=0;k<j;k++) v-=C[i*N+k]*C[j*N+k]; C[i*N+j]=v/d; } }
-  const fsolve=b=>{ const z=new Float64Array(N); for(let i=0;i<N;i++){ let v=b[i]; for(let k=0;k<i;k++) v-=C[i*N+k]*z[k]; z[i]=v/C[i*N+i]; } return z; };
-  const zy=fsolve(G.map(g=>g.y));
-  const T=Math.max(...G.map(g=>g.t));
-  const cnt={}; G.forEach(g=>[...g.a,...g.b].forEach(p=>cnt[p]=(cnt[p]||0)+1));
-  const sg=P.s*Math.sqrt(4/40), sh=z=>100/(1+Math.exp(-z));
+  const F=SC.fit(matches,{par:_SG_PAR,origin:_SG_ORIGIN});
   const rows=[];
-  Object.keys(cnt).forEach(p=>{
-    if(p.startsWith('g:')||cnt[p]<_SG_MIN) return;
-    const kv=G.map(g=>{ const k=P.tau*P.tau+P.dl*P.dl*g.t; return (g.a.includes(p)?k:0)-(g.b.includes(p)?k:0); });
-    const z=fsolve(kv); let m=0,q=0; for(let i=0;i<N;i++){ m+=z[i]*zy[i]; q+=z[i]*z[i]; }
-    const sd=Math.sqrt(Math.max(P.tau*P.tau+P.dl*P.dl*T-q,1e-12));
-    rows.push({id:p,n:nameOf[p]||p,g:cnt[p],e:sh(m),lo:sh(m-1.96*sd),hi:sh(m+1.96*sd),w10:10*_sgPhi(m/sg)});
+  F.players.forEach((p,k)=>{
+    if(k.startsWith('g:')||p.g<_SG_MIN) return;
+    const v=SC.playerView(F,p);
+    rows.push({id:k,n:nameOf[k]||k,g:p.g,e:v.e,lo:v.lo,hi:v.hi,w10:v.w10});
   });
   return rows.sort((x,y)=>y.e-x.e);
 }
-
-const _SG_SHOW=10;
 
 function _sgRowHTML(r,i,me,lo,hi,showGames){
   const pos=v=>((v-lo)/(hi-lo)*100).toFixed(1);

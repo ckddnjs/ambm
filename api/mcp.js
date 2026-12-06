@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import '../lib/skill_core.js';
 
 /* 새벽민턴 원격 MCP. 조회는 승인 경기만 공개하고, 쓰기는 프로필 권한을 서버에서 다시 확인한다. */
 const SUPABASE_URL = 'https://wkclmrbdsinvliaaqjol.supabase.co';
@@ -49,6 +50,19 @@ const TOOLS = [
     _meta: { securitySchemes: [{ type: 'oauth2', scopes: OAUTH_SCOPES }] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, inputSchema: { type: 'object', required: ['preview_token', 'status'], properties: {
       preview_token: { type: 'string', minLength: 20 }, status: { type: 'string', enum: ['pending', 'approved'] },
+    }, additionalProperties: false } },
+  { name: 'predict_match', description: '복식 한 경기의 예상 승률과 예상 점수를 실력지수(득점률 기반 베이지안 계층모형, 최근 1년 경기·월별 실력 변화 반영)로 계산한다. 팀 짜기·승부 예측·전력 분석에 쓴다. 날짜순 검증 적중률 61%, 예측 확률은 실제 승률과 잘 맞는다.',
+    _meta: { securitySchemes: [{ type: 'oauth2', scopes: OAUTH_SCOPES }] },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: { type: 'object', required: ['team_a', 'team_b'], properties: {
+      team_a: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'string', minLength: 1, maxLength: 30 }, description: 'A팀 두 명 이름' },
+      team_b: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'string', minLength: 1, maxLength: 30 }, description: 'B팀 두 명 이름' },
+      target_points: { type: 'integer', minimum: 11, maximum: 31, description: '이기는 점수(기본 21)' },
+    }, additionalProperties: false } },
+  { name: 'balance_teams', description: '참석자 명단을 실력지수로 팽팽하게 나눈다. mode=matches(기본)는 4명씩 경기를 짜서 경기마다 승률이 50%에 가깝게(인원 4의 배수), two_teams는 청백전처럼 두 편으로 실력 합을 맞춘다(인원 짝수). 4의 배수가 아니면 쉴 사람을 사용자에게 먼저 물어볼 것.',
+    _meta: { securitySchemes: [{ type: 'oauth2', scopes: OAUTH_SCOPES }] },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: { type: 'object', required: ['players'], properties: {
+      players: { type: 'array', minItems: 4, maxItems: 48, items: { type: 'string', minLength: 1, maxLength: 30 } },
+      mode: { type: 'string', enum: ['matches', 'two_teams'] },
     }, additionalProperties: false } },
 ];
 
@@ -191,6 +205,73 @@ function readPreview(token, keyHash) {
   return payload;
 }
 
+/* ── 실력지수(lib/skill_core.js) — 앱 '실력지수' 랭킹과 같은 모형. 예측은 최근 1년 전체 경기(월별 변화 반영)로 한다. ── */
+const SKILL_PAR = { tau: 0.08750628, dl: 0.0143731, ka: 0.00247875, s: 0.95046261 }; // 2026-12-06 전체 경기로 추정(tools/skill-grade/bayes.py)
+const SKILL_ORIGIN = [2026, 5];
+let skillCache = { at: 0, F: null, profiles: null };
+async function skillModel(sb) {
+  if (skillCache.F && Date.now() - skillCache.at < 5 * 60 * 1000) return skillCache;
+  const since = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10), rows = [];
+  for (let off = 0; ; off += 1000) {
+    const { data, error } = await sb.from('matches').select('match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b')
+      .eq('status', 'approved').gte('match_date', since).order('id').range(off, off + 999);
+    if (error) throw error; rows.push(...data); if (data.length < 1000) break;
+  }
+  const { data: profiles, error } = await sb.from('profiles').select('id,name,status');
+  if (error) throw error;
+  skillCache = { at: Date.now(), F: globalThis.SKILL_CORE.fit(rows, { par: SKILL_PAR, origin: SKILL_ORIGIN }), profiles: profiles || [] };
+  return skillCache;
+}
+/* 이름 → 모형 키(프로필 id, 없으면 이름 게스트). 동명이인은 경기 기록이 가장 많은 계정 */
+function skillKey(M, name) {
+  const nm = clean(name), cands = M.profiles.filter(p => p.name === nm).map(p => p.id);
+  const g = k => M.F.players.get(k)?.g || 0;
+  if (cands.length) return cands.sort((a, b) => g(b) - g(a))[0];
+  return 'g:' + nm;
+}
+function skillLine(M, name, key) {
+  const SC = globalThis.SKILL_CORE, p = M.F.players.get(key);
+  if (!p || p.g < 3) return `${name}: 기록 ${p ? p.g : 0}경기라 보통 실력으로 가정`;
+  const v = SC.playerView(M.F, p);
+  return `${name}: 보통 팀 상대 10판 중 ${v.w10.toFixed(1)}승 · 최근 1년 ${p.g}경기 · 실력 범위 ${v.lo.toFixed(1)}~${v.hi.toFixed(1)}%`;
+}
+async function predictMatch(sb, args) {
+  const SC = globalThis.SKILL_CORE, M = await skillModel(sb), target = args.target_points || 21;
+  const A = (args.team_a || []).map(n => clean(n)), B = (args.team_b || []).map(n => clean(n));
+  if (A.length !== 2 || B.length !== 2) return '팀마다 두 명씩 이름을 주세요.';
+  if (new Set([...A, ...B]).size !== 4) return '네 명이 모두 달라야 해요.';
+  const ka = A.map(n => skillKey(M, n)), kb = B.map(n => skillKey(M, n)), r = SC.teamProb(M.F, ka, kb), sc = SC.expectedScore(r.share, target);
+  const fav = r.p >= 0.5 ? `${A.join('·')} 우세` : `${B.join('·')} 우세`, pp = Math.max(r.p, 1 - r.p);
+  const tone = pp < 0.55 ? '거의 반반' : pp < 0.65 ? '약간 우세' : pp < 0.75 ? '우세' : '뚜렷한 우세';
+  return [`예상 승률: ${A.join('·')} ${(r.p * 100).toFixed(0)}% : ${((1 - r.p) * 100).toFixed(0)}% ${B.join('·')} → ${fav}(${tone})`,
+    `예상 점수: ${sc[0]} : ${sc[1]}`, '', '[선수별 실력지수]',
+    ...A.map((n, i) => skillLine(M, n, ka[i])), ...B.map((n, i) => skillLine(M, n, kb[i])), '',
+    '※ 실력지수 베타: 득점률 기반 베이지안 계층모형, 최근 1년 승인 경기. 날짜순 검증 적중률 61%, 한 경기 운이 커서 70%를 넘는 예측은 드물어요.'].join('\n');
+}
+async function balanceTeams(sb, args) {
+  const SC = globalThis.SKILL_CORE, M = await skillModel(sb), mode = args.mode === 'two_teams' ? 'two_teams' : 'matches';
+  const names = [...new Set((args.players || []).map(n => clean(n)).filter(Boolean))];
+  if (mode === 'matches' && names.length % 4) return `경기 편성은 4의 배수 인원이 필요해요(지금 ${names.length}명). 쉴 사람을 정해서 다시 주세요.`;
+  if (mode === 'two_teams' && names.length % 2) return `두 편으로 나누려면 짝수 인원이 필요해요(지금 ${names.length}명).`;
+  const key = new Map(names.map(n => [skillKey(M, n), n])), nm = k => key.get(k), keys = [...key.keys()];
+  const w10 = k => { const p = M.F.players.get(k); return p && p.g >= 3 ? SC.playerView(M.F, p).w10.toFixed(1) : '?'; };
+  const r = SC.balance(M.F, keys, mode);
+  const lines = [];
+  if (mode === 'two_teams') {
+    const avg = ks => (ks.reduce((a, k) => a + SC.playerView(M.F, SC.get(M.F, k)).w10, 0) / ks.length).toFixed(2);
+    lines.push(`두 편 나누기 (${names.length}명, 실력지수 합 기준)`, `A편: ${r.A.map(k => `${nm(k)}(${w10(k)})`).join(', ')}`, `B편: ${r.B.map(k => `${nm(k)}(${w10(k)})`).join(', ')}`,
+      `평균 10판 중 승수: A편 ${avg(r.A)} · B편 ${avg(r.B)}`);
+  } else {
+    lines.push(`경기 편성 (${names.length}명 → ${r.games.length}경기, 경기마다 팽팽하게)`);
+    r.games.forEach((g, i) => { const sc = SC.expectedScore(g.share, 21);
+      lines.push(`${i + 1}경기: ${g.A.map(k => `${nm(k)}(${w10(k)})`).join("·")} vs ${g.B.map(k => `${nm(k)}(${w10(k)})`).join("·")} — 예상 승률 ${(g.p * 100).toFixed(0)}% : ${((1 - g.p) * 100).toFixed(0)}%, 예상 ${sc[0]}:${sc[1]}`); });
+  }
+  const unknown = keys.filter(k => !(M.F.players.get(k)?.g >= 3)).map(nm);
+  if (unknown.length) lines.push(`\n기록이 적어 보통 실력으로 가정한 사람: ${unknown.join(', ')}`);
+  lines.push('괄호 = 보통 팀 상대 10판 중 승수. ※ 실력지수 베타(최근 1년 승인 경기).');
+  return lines.join('\n');
+}
+
 async function listMatches(sb, args) {
   let from = clean(args.from, 10), to = clean(args.to, 10);
   if ((from && !validDate(from)) || (to && !validDate(to))) return '날짜는 실제 존재하는 YYYY-MM-DD 형식으로 주세요.';
@@ -265,7 +346,7 @@ export default async function handler(req, res) {
   const one = async msg => {
     if (!msg || typeof msg !== 'object') return { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } };
     const { id, method, params = {} } = msg; if (id === undefined || id === null) return null; const ok = result => ({ jsonrpc: '2.0', id, result });
-    if (method === 'initialize') return ok({ protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'ambm-matches', version: '1.2.0' }, instructions: '새벽민턴 경기 조회와 점수지 내검·등록. OAuth 시험 연결은 강창원 회원만 가능하며, 일반 회원은 승인 대기, 관리자는 승인 완료 등록까지 가능하다.' });
+    if (method === 'initialize') return ok({ protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'ambm-matches', version: '1.3.0' }, instructions: '새벽민턴 경기 조회와 점수지 내검·등록, 실력지수 기반 예상 승률(predict_match)·팀 편성(balance_teams). 팀 짜기·승부 예측·전력 분석 질문에는 RP/CI 대신 이 두 도구를 쓴다. OAuth 시험 연결은 강창원 회원만 가능하며, 일반 회원은 승인 대기, 관리자는 승인 완료 등록까지 가능하다.' });
     if (method === 'ping') return ok({}); if (method === 'tools/list') return ok({ tools: TOOLS });
     if (method === 'tools/call') {
       const args = params.arguments || {}; try {
@@ -274,6 +355,8 @@ export default async function handler(req, res) {
       else if (params.name === 'get_player_candidates') { const rows = await playerCandidates(sb, Array.isArray(args.names) ? args.names : []); text = rows.map(r => `${r.name}\t${r.candidates.length ? r.candidates.map(c => `${c.id} (${c.status}/${c.role}, 기존 ${c.appearances}경기)`).join(' | ') : '프로필 없음'}`).join('\n'); }
       else if (params.name === 'validate_scorecard') { await getActor(sb, actorName); const result = await validatePayload(sb, args); const token = result.errors.length ? '' : signPreview({ v: 1, exp: Date.now() + TOKEN_TTL, key_hash: authBinding, input: { match_date: result.matchDate, games: result.games, expected_match_count: args.expected_match_count || null, expected_player_count: args.expected_player_count || null, expected_games_per_player: args.expected_games_per_player || null, allow_unlinked_players: args.allow_unlinked_players === true, player_overrides: args.player_overrides || {} } }); text = validationText(result, token); }
       else if (params.name === 'commit_scorecard') text = await commitScorecard(sb, actorName, authBinding, args);
+      else if (params.name === 'predict_match') text = await predictMatch(sb, args);
+      else if (params.name === 'balance_teams') text = await balanceTeams(sb, args);
       else return ok({ content: [{ type: 'text', text: '알 수 없는 도구: ' + params.name }], isError: true });
       return ok({ content: [{ type: 'text', text }] });
     } catch (e) { return ok({ content: [{ type: 'text', text: `처리 실패: ${e.message || e}` }], isError: true }); } }
