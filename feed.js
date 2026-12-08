@@ -177,7 +177,7 @@ async function _renderFeedInner(forceNameQ, token){
   const countReady=window._feedFullCountByDate?null
     :sb.from('matches').select('match_date').eq('status','approved');
 
-  const _MATCH_COLS='id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at';
+  const _MATCH_COLS='id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at,round_no,court_no';
   let q=sb.from('matches').select(_MATCH_COLS)
     .eq('status','approved')
     .order('match_date',{ascending:false})
@@ -279,7 +279,7 @@ async function _feedFetchMore(){
   if(_feedLoadingMore||!_feedHasMore) return;
   _feedLoadingMore=true;
   const token=_feedRenderToken;
-  const _MATCH_COLS='id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at';
+  const _MATCH_COLS='id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at,round_no,court_no';
   const{data:more}=await sb.from('matches').select(_MATCH_COLS)
     .eq('status','approved')
     .order('match_date',{ascending:false})
@@ -336,10 +336,21 @@ function renderMatchesWithDateHeaders(matches, fullCountByDate){
   // 날짜별 경기 수: fullCountByDate가 있으면 전체 기준, 없으면 현재 slice 기준
   const countByDate=fullCountByDate||{};
   if(!fullCountByDate) matches.forEach(m=>{ const d=m.match_date||''; countByDate[d]=(countByDate[d]||0)+1; });
-  let html='', lastDate='';
-  matches.forEach(m=>{
+  // 라운드 묶음(2026-12-09): 점수지로 등록한 날(round_no 있음)은 「5라운드」 같은 작은 제목 아래 코트 순으로.
+  // 라운드는 최신(큰 번호)부터 — 목록이 최신순이라. 같은 날 라운드 없는 경기는 「그 외」.
+  const ordered=[]; let blk=[];
+  const flush=()=>{ if(blk.some(m=>m.round_no)) blk.sort((a,b)=>(b.round_no||0)-(a.round_no||0)||(a.court_no||0)-(b.court_no||0)); ordered.push(...blk); blk=[]; };
+  matches.forEach(m=>{ if(blk.length&&blk[0].match_date!==m.match_date) flush(); blk.push(m); }); flush();
+  const dayHasRound={};
+  ordered.forEach(m=>{ if(m.round_no) dayHasRound[m.match_date||'']=true; });
+  let html='', lastDate='', lastRound=null;
+  ordered.forEach(m=>{
     const d=m.match_date||'';
-    if(d!==lastDate){ html+=feedDateHeader(d,countByDate[d])+_feedDayMvpHTML(d,matches); lastDate=d; }
+    if(d!==lastDate){ html+=feedDateHeader(d,countByDate[d])+_feedDayMvpHTML(d,matches); lastDate=d; lastRound=null; }
+    if(dayHasRound[d]){
+      const r=m.round_no||0;
+      if(r!==lastRound){ html+=`<div class="feed-grp-head"><b>${r?r+'라운드':'그 외'}</b></div>`; lastRound=r; }
+    }
     html+=matchCardHTML(m);
   });
   return html;
@@ -481,20 +492,18 @@ async function renderDateSummaryContent(dateStr){
 
 /* ── 경기 카드: hsdTV 스타일 (좌우 팀 + 가운데 점수) ── */
 function matchCardHTML(m,isAdmin=false){
-  const isMe=[m.a1_id,m.a2_id,m.b1_id,m.b2_id].includes(ME?.id);
-  const onATeam=isMe&&[m.a1_id,m.a2_id].includes(ME?.id);
-  const onBTeam=isMe&&[m.b1_id,m.b2_id].includes(ME?.id);
+  // 한 줄 점수판(2026-12-09, 후생동TV와 같은 구조): [A팀 이름] 점수 [B팀 이름].
+  // 승/패 배지 없음 — 승패는 이름·점수 색으로. 내 팀에만 🟢/🔴 점(이름 바깥에 띄워 이름 위치가 밀리지 않게)
   const aWin=m.score_a>m.score_b;
-  const myWin=(onATeam&&aWin)||(onBTeam&&!aWin);
-  const myEmoji=isMe?(myWin?'🟢':'🔴'):'';
-
-  const aPlayers=[m.a1_name,m.a2_name].filter(Boolean);
-  const bPlayers=[m.b1_name,m.b2_name].filter(Boolean);
-  const aNamesHtml=aPlayers.map(n=>`<div class="mc-pname ${aWin?'win':'lose'}">${escHtml(n)}</div>`).join('');
-  const bNamesHtml=bPlayers.map(n=>`<div class="mc-pname ${aWin?'lose':'win'}">${escHtml(n)}</div>`).join('');
-
-  const emojiSlotL=`<span class="mc-me-slot">${onATeam?myEmoji:''}</span>`;
-  const emojiSlotR=`<span class="mc-me-slot">${onBTeam?myEmoji:''}</span>`;
+  const teamA={names:[m.a1_name,m.a2_name], ids:[m.a1_id,m.a2_id]};
+  const teamB={names:[m.b1_name,m.b2_name], ids:[m.b1_id,m.b2_id]};
+  function teamHTML(team, won){
+    const style=won?'win':'lose';
+    const mine=ME?.id&&team.ids.includes(ME.id);
+    const dot=mine?`<span class="mc-me-dot">${won?'🟢':'🔴'}</span>`:'';
+    const names=team.names.filter(Boolean).map(n=>escHtml(n)).join(' ');
+    return `<div class="mc-line-team"><span class="mc-pname ${style}">${dot}${names}</span></div>`;
+  }
 
   // 상대전적 계산 (회원 id + 비회원 name 모두 포함)
   let h2hWinA=0,h2hWinB=0;
@@ -521,35 +530,26 @@ function matchCardHTML(m,isAdmin=false){
   const clashBadge=(()=>{const t=h2hWinA+h2hWinB;return t>=3&&Math.abs(h2hWinA-h2hWinB)<=1?'⚔️ ':''})();
   const h2hLabel=(()=>{const t=h2hWinA+h2hWinB;return t>0?`${clashBadge}${h2hWinA}:${h2hWinB}`:'';})();
 
-  const statusInfo=m.status==='pending'?'<span style="font-size:.62rem;color:var(--accent);font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(255,152,0,.12);border:1px solid rgba(255,152,0,.25);">대기</span>':'';
 
-  return `<div class="match-card" id="mc-${m.id}" onclick="openMatchDetail('${m.id}',${isAdmin})">
-    <div class="mc-body">
-      <div class="mc-team-col">
-        ${emojiSlotL}<div class="mc-wl-badge ${aWin?'win':'lose'}">${aWin?'승':'패'}</div>
-        <div class="mc-pnames-v">${aNamesHtml}</div>
-      </div>
-      <div class="mc-score-center">
+  const isPend=m.status==='pending';
+
+  return `<div class="match-card${isPend?' mc-pending':''}" id="mc-${m.id}" onclick="openMatchDetail('${m.id}',${isAdmin})">
+    ${isPend?'<div class="mc-pend-tag">승인 대기 중</div>':''}
+    <div class="mc-scoreboard">
+      ${teamHTML(teamA,aWin)}
+      <div class="mc-score-mid">
         ${h2hLabel?`<span class="mc-h2h-txt">${h2hLabel}</span>`:''}
-        <div class="mc-score-row">
-          <span class="mc-score-num ${aWin?'mc-score-win':'mc-score-lose'}">${m.score_a}</span>
-          <span class="mc-sep">:</span>
-          <span class="mc-score-num ${!aWin?'mc-score-win':'mc-score-lose'}">${m.score_b}</span>
-        </div>
-        ${statusInfo}
+        <div class="mc-score-row"><span class="mc-score-num ${aWin?'mc-score-win':'mc-score-lose'}">${m.score_a}</span><span class="mc-sep">:</span><span class="mc-score-num ${!aWin?'mc-score-win':'mc-score-lose'}">${m.score_b}</span></div>
       </div>
-      <div class="mc-team-col right">
-        <div class="mc-pnames-v right">${bNamesHtml}</div>
-        <div class="mc-wl-badge ${!aWin?'win':'lose'}">${!aWin?'승':'패'}</div>${emojiSlotR}
-      </div>
+      ${teamHTML(teamB,!aWin)}
     </div>
-    ${(m.note||m.admin_note)?`<div style="font-size:.78rem;color:var(--text-muted);padding:5px 14px 8px;text-align:center;border-top:1px solid var(--border);line-height:1.5;word-break:break-word;">${[m.note,m.admin_note].filter(Boolean).join(' · ')}</div>`:''}
+    ${(m.note||m.admin_note)?`<div style="font-size:.78rem;color:var(--text-muted);padding:5px 14px 8px;text-align:center;border-top:1px solid var(--border);line-height:1.5;word-break:break-word;">${[m.note,m.admin_note].filter(Boolean).map(escHtml).join(' · ')}</div>`:''}
     ${isAdmin&&m.status==='pending'?`<div class="btn-row" style="padding:6px 8px 8px;" onclick="event.stopPropagation()"><button class="btn btn-success btn-xs" onclick="approveMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>승인</button><button class="btn btn-danger btn-xs" onclick="confirmRejectMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>반려</button><button class="btn btn-warn btn-xs" onclick="openEditMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>수정</button></div>`:''}
   </div>`;
 }
 
 async function openMatchDetail(id,isAdmin=false){
-  const{data:m}=await sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at').eq('id',id).single();
+  const{data:m}=await sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at,round_no,court_no').eq('id',id).single();
   if(!m) return;
   const aWin=m.score_a>m.score_b;
   const canCancel=m.status==='pending'&&m.submitter_id===ME.id;
@@ -721,7 +721,7 @@ async function prefetchFeed(){
   if(window._feedCache||window._feedPrefetching) return;
   window._feedPrefetching=true;
   try{
-    const cols='id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at';
+    const cols='id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at,round_no,court_no';
     const [lst,dates]=await Promise.all([
       sb.from('matches').select(cols).eq('status','approved').order('match_date',{ascending:false}).order('created_at',{ascending:false}).range(0,_FEED_BATCH-1),
       window._feedFullCountByDate?Promise.resolve(null):sb.from('matches').select('match_date').eq('status','approved'),
