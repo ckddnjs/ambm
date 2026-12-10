@@ -174,16 +174,17 @@ body.light-mode .match-card{border-left:3px solid var(--primary)}
 .mc-scoreboard .mc-score-row{justify-content:center;margin:0;font-variant-numeric:tabular-nums}
 /* 경기 기록 카드 하단 예측 줄(2026-12-10): 신뢰도 | 예상 점수 | 판정 */
 .mc-scoreboard{grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr)}.mc-scoreboard .mc-sep{width:.6rem;text-align:center}
-.mc-pred{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);gap:0 4px;align-items:center;border-top:1px solid var(--border);padding:4px 6px;min-height:25px;box-sizing:border-box;font-size:.68rem;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.mc-pc{display:flex;justify-content:center;align-items:center;gap:5px;white-space:nowrap;padding-right:26px}
-.mc-sig{display:inline-flex;gap:2px;align-items:center}.mc-sig i{width:8px;height:4px;border-radius:2px;background:var(--text-dim);opacity:.3}.mc-sig i.on{background:var(--lc);opacity:1}
+.mc-pred{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);gap:0 4px;align-items:center;border-top:1px solid var(--border);padding:4px 10px;min-height:25px;box-sizing:border-box;font-size:.68rem;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.mc-pc{display:flex;justify-content:flex-start;align-items:center;gap:5px;white-space:nowrap}
+.mc-sig{display:inline-flex;gap:2px;align-items:flex-end;height:12px}.mc-sig i{width:3px;border-radius:1px;background:var(--text-dim);opacity:.3}
+.mc-sig i:nth-child(1){height:4px}.mc-sig i:nth-child(2){height:6.5px}.mc-sig i:nth-child(3){height:9px}.mc-sig i:nth-child(4){height:11.5px}.mc-sig i.on{background:var(--lc);opacity:1}
 .mc-pc.l0{--lc:#8B95A1}.mc-pc.l1{--lc:#E0A800}.mc-pc.l2{--lc:#7FD36B}.mc-pc.l3{--lc:#00C896}.mc-pc{color:var(--lc)}
 body.light-mode .mc-pc.l1{--lc:#B86E00}body.light-mode .mc-pc.l2{--lc:#3E9B3A}body.light-mode .mc-pc.l3{--lc:#009970}
 .mc-pmid{display:flex;justify-content:center}.mc-pex{position:relative;display:flex;align-items:center;gap:3px}
 .mc-pex em{position:absolute;right:100%;margin-right:6px;font-style:normal;font-size:.62rem;color:var(--text-dim);white-space:nowrap}
 .mc-pn{min-width:1.8rem;text-align:center;font-size:.8rem;font-weight:600;color:var(--text-dim)}.mc-pn.pw{font-weight:700;color:#86AFCF}.mc-pes{width:.6rem;text-align:center;color:var(--text-dim)}
 body.light-mode .mc-pn.pw{color:#4F86B0}
-.mc-pv{justify-self:center;font-weight:800;white-space:nowrap}.mc-pv.ok{color:var(--primary)}.mc-pv.mid{color:var(--text-muted);font-weight:600}.mc-pv.up{color:#E0A800}.mc-pv.up2{color:#FF6B6B}
+.mc-pv{justify-self:end;font-weight:800;white-space:nowrap}.mc-pv.ok{color:var(--primary)}.mc-pv.mid{color:var(--text-muted);font-weight:600}.mc-pv.up{color:#E0A800}.mc-pv.up2{color:#FF6B6B}
 body.light-mode .mc-pv.up{color:#B86E00}body.light-mode .mc-pv.up2{color:#D23C3C}
 .match-card.mc-pending{border-style:dashed}
 .match-card.mc-pending>*:not(.mc-pend-tag):not(.btn-row){opacity:.5}
