@@ -543,9 +543,74 @@ function matchCardHTML(m,isAdmin=false){
       </div>
       ${teamHTML(teamB,!aWin)}
     </div>
+    ${_mcPredSlot(m)}
     ${(m.note||m.admin_note)?`<div style="font-size:.78rem;color:var(--text-muted);padding:5px 14px 8px;text-align:center;border-top:1px solid var(--border);line-height:1.5;word-break:break-word;">${[m.note,m.admin_note].filter(Boolean).map(escHtml).join(' · ')}</div>`:''}
     ${isAdmin&&m.status==='pending'?`<div class="btn-row" style="padding:6px 8px 8px;" onclick="event.stopPropagation()"><button class="btn btn-success btn-xs" onclick="approveMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>승인</button><button class="btn btn-danger btn-xs" onclick="confirmRejectMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>반려</button><button class="btn btn-warn btn-xs" onclick="openEditMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>수정</button></div>`:''}
   </div>`;
+}
+
+/* ── 경기 기록 카드 하단 예측 줄(2026-12-10, 후생동TV 시안 B와 같은 모양): 신뢰도 막대 | 예상 점수 | 판정 ──
+   이 경기 이전 이번 시즌 승인 경기로 실력지수(lib/skill_core.js, skillgrade.js 설정값)를 적합해 경기 전 예상 승률을 낸다.
+   신뢰도: 예측한 쪽 승률 60% 미만 낮음·60~70% 보통·70~80% 높음·80%~ 매우 높음, 5경기 미만 선수가 있으면 한 단계 낮춤.
+   판정: 이긴 쪽 승률 50% 이상 적중·25~50% 빗나감·10~25% 이변·10% 미만 대이변.
+   카드는 빈 줄(높이 고정)로 먼저 그리고 _mcFill이 위에서부터 한 장씩 채운다. 결과는 경기 id로 캐시. */
+const _MC_CONF=[[.6,'낮음'],[.7,'보통'],[.8,'높음'],[1.01,'매우 높음']];
+const _mcPredCache=new Map(), _mcMatchById=new Map();
+let _mcFillTimer=null, _mcFillBusy=false;
+function _mcVerdict(pw){ return pw>=.5?['적중','ok']:pw<.1?['⚡⚡ 대이변','up2']:pw<.25?['⚡ 이변','up']:['✗ 빗나감','mid']; }
+function _mcPredict(m,history,start){
+  if(_mcPredCache.has(m.id)) return _mcPredCache.get(m.id);
+  let r=null;
+  try{
+    const SC=globalThis.SKILL_CORE, sa=Number(m.score_a), sbs=Number(m.score_b);
+    if(SC&&typeof _SG_PAR!=='undefined'&&Number.isFinite(sa)&&Number.isFinite(sbs)){
+      const isPrior=g=>g.match_date<m.match_date||(g.match_date===m.match_date&&g.created_at&&m.created_at&&Date.parse(g.created_at)<Date.parse(m.created_at));
+      const pre=history.filter(g=>g.id!==m.id&&g.status==='approved'&&(g.match_date||'')>=start&&isPrior(g));
+      const keyOf=(id,n)=>id?id:'g:'+(n||'?');
+      const F=SC.fit(pre,{par:_SG_PAR,origin:_SG_ORIGIN,keyOf});
+      const keys=[[m.a1_id,m.a1_name],[m.a2_id,m.a2_name],[m.b1_id,m.b1_name],[m.b2_id,m.b2_name]].map(([id,n])=>keyOf(id,n));
+      const tp=SC.teamProb(F,keys.slice(0,2),keys.slice(2));
+      r={p:tp.p,exp:SC.expectedScore(tp.share,Math.max(sa,sbs)||21),thin:keys.some(k=>{const p=F.players.get(k);return !p||p.g<5;})};
+    }
+  }catch(e){ console.warn('[경기 카드 예측]',e); }
+  _mcPredCache.set(m.id,r);
+  return r;
+}
+function _mcPredInner(m,r){
+  const sa=Number(m.score_a), sbs=Number(m.score_b), fav=Math.max(r.p,1-r.p);
+  const shown=Math.max(0,_MC_CONF.findIndex(c=>fav<c[0])-(r.thin?1:0));
+  const bars=[0,1,2,3].map(i=>`<i class="${i<=shown?'on':''}"></i>`).join('');
+  const v=sa!==sbs?_mcVerdict(sa>sbs?r.p:1-r.p):null;
+  return `<span class="mc-pc"><span class="mc-cbars">${bars}</span>${_MC_CONF[shown][1]}</span><span class="mc-pe">예상 ${r.exp[0]}:${r.exp[1]}</span>${v?`<span class="mc-pv ${v[1]}">${v[0]}</span>`:'<span></span>'}`;
+}
+function _mcPredSlot(m){
+  if(m.status!=='approved'||m.score_a==null||m.score_b==null) return '';
+  _mcMatchById.set(m.id,m);
+  if(_mcPredCache.has(m.id)){ const r=_mcPredCache.get(m.id); return r?`<div class="mc-pred">${_mcPredInner(m,r)}</div>`:''; }
+  if(!_mcFillTimer) _mcFillTimer=setTimeout(_mcFill,30);
+  return `<div class="mc-pred" data-pid="${m.id}"></div>`;
+}
+async function _mcFill(){
+  _mcFillTimer=null;
+  if(_mcFillBusy){ _mcFillTimer=setTimeout(_mcFill,200); return; }
+  _mcFillBusy=true;
+  try{
+    for(let i=0;i<20&&!(globalThis.SKILL_CORE&&typeof _SG_PAR!=='undefined');i++) await new Promise(r=>setTimeout(r,150));
+    let history=window._allMatchesCache||[];
+    if(!history.length){
+      const {data}=await sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,created_at').eq('status','approved');
+      history=data||[]; if(history.length&&!(window._allMatchesCache||[]).length) window._allMatchesCache=history;
+    }
+    const start=(typeof ensureSeasonStart==='function'?await ensureSeasonStart():'')||'2000-01-01';
+    for(const el of [...document.querySelectorAll('.mc-pred[data-pid]')]){
+      if(!el.isConnected) continue;
+      const m=_mcMatchById.get(el.dataset.pid);
+      const r=m&&history.length?_mcPredict(m,history,start):null;
+      if(r){ el.innerHTML=_mcPredInner(m,r); el.removeAttribute('data-pid'); } else el.remove();
+      await new Promise(res=>setTimeout(res,0));
+    }
+  }catch(e){ console.warn('[경기 카드 예측 채우기]',e); }
+  finally{ _mcFillBusy=false; }
 }
 
 async function openMatchDetail(id,isAdmin=false){
