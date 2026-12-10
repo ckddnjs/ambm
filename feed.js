@@ -567,7 +567,7 @@ function _mcPredict(m,history,start){
     const SC=globalThis.SKILL_CORE, sa=Number(m.score_a), sbs=Number(m.score_b);
     if(SC&&typeof _SG_PAR!=='undefined'&&Number.isFinite(sa)&&Number.isFinite(sbs)){
       const isPrior=g=>g.match_date<m.match_date||(g.match_date===m.match_date&&g.created_at&&m.created_at&&Date.parse(g.created_at)<Date.parse(m.created_at));
-      const pre=history.filter(g=>g.id!==m.id&&g.status==='approved'&&(g.match_date||'')>=start&&isPrior(g));
+      const pre=history.filter(g=>g.id!==m.id&&g.status==='approved'&&isPrior(g)); // 예측은 시즌 무관 전체 기록
       const keyOf=(id,n)=>id?id:'g:'+(n||'?');
       const F=SC.fit(pre,{par:_SG_PAR,origin:_SG_ORIGIN,keyOf});
       const keys=[[m.a1_id,m.a1_name],[m.a2_id,m.a2_name],[m.b1_id,m.b1_name],[m.b2_id,m.b2_name]].map(([id,n])=>keyOf(id,n));
@@ -585,6 +585,7 @@ function _mcPredInner(m,r){
   const v=sa!==sbs?_mcVerdict(sa>sbs?r.p:1-r.p):null;
   return `<span class="mc-pc l${shown}"><span class="mc-sig">${bars}</span>${_MC_WORD[shown]}</span><div class="mc-pmid"><div class="mc-pex"><em>예상</em><span class="mc-pn${r.exp[0]>r.exp[1]?' pw':''}">${r.exp[0]}</span><span class="mc-pes">:</span><span class="mc-pn${r.exp[1]>r.exp[0]?' pw':''}">${r.exp[1]}</span></div></div>${v?`<span class="mc-pv ${v[1]}">${v[0]}</span>`:'<span></span>'}`;
 }
+document.addEventListener('scroll',()=>{ if(!_mcFillTimer&&document.querySelector('.mc-pred[data-pid]')) _mcFillTimer=setTimeout(_mcFill,120); },{capture:true,passive:true});
 function _mcPredSlot(m){
   if(m.status!=='approved'||m.score_a==null||m.score_b==null) return '';
   _mcMatchById.set(m.id,m);
@@ -606,6 +607,7 @@ async function _mcFill(){
     const start=(typeof ensureSeasonStart==='function'?await ensureSeasonStart():'')||'2000-01-01';
     for(const el of [...document.querySelectorAll('.mc-pred[data-pid]')]){
       if(!el.isConnected) continue;
+      const rc=el.getBoundingClientRect(); if(rc.height&&rc.top>innerHeight*1.5) continue; // 화면 아래 카드는 스크롤할 때 채움
       const m=_mcMatchById.get(el.dataset.pid);
       const r=m&&history.length?_mcPredict(m,history,start):null;
       if(r){ el.innerHTML=_mcPredInner(m,r); el.removeAttribute('data-pid'); } else el.remove();
