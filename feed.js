@@ -581,7 +581,7 @@ function _mcPredInner(m,r){
   const shown=Math.max(0,_MC_CONF.findIndex(c=>fav<c[0])-(r.thin?1:0));
   const bars=[0,1,2,3].map(i=>`<i class="${i<=shown?'on':''}"></i>`).join('');
   const v=sa!==sbs?_mcVerdict(sa>sbs?r.p:1-r.p):null;
-  return `<span class="mc-pc l${shown}"><span class="mc-sig">${bars}</span>${_MC_CONF[shown][1]}</span><span class="mc-pe">예상 ${r.exp[0]}:${r.exp[1]}</span>${v?`<span class="mc-pv ${v[1]}">${v[0]}</span>`:'<span></span>'}`;
+  return `<span class="mc-pc l${shown}"><span class="mc-sig">${bars}</span>${_MC_CONF[shown][1]}</span><div class="mc-pmid"><div class="mc-pex"><em>예상</em><span class="mc-pn${r.exp[0]>r.exp[1]?' pw':''}">${r.exp[0]}</span><span class="mc-pes">:</span><span class="mc-pn${r.exp[1]>r.exp[0]?' pw':''}">${r.exp[1]}</span></div></div>${v?`<span class="mc-pv ${v[1]}">${v[0]}</span>`:'<span></span>'}`;
 }
 function _mcPredSlot(m){
   if(m.status!=='approved'||m.score_a==null||m.score_b==null) return '';
