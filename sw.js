@@ -1,4 +1,4 @@
-const CACHE = 'ambm-v147';
+const CACHE = 'ambm-v148';
 const STATIC = [
   '/',
   '/index.html',
