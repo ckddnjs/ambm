@@ -557,7 +557,7 @@ function matchCardHTML(m,isAdmin=false){
 const _MC_CONF=[[.6,'낮음'],[.7,'보통'],[.8,'높음'],[1.01,'매우 높음']];
 const _mcPredCache=new Map(), _mcMatchById=new Map();
 let _mcFillTimer=null, _mcFillBusy=false;
-function _mcVerdict(pw){ return pw>=.5?['적중','ok']:pw<.1?['⚡⚡ 대이변','up2']:pw<.25?['⚡ 이변','up']:['✗ 빗나감','mid']; }
+function _mcVerdict(pw){ return pw>=.5?['✓ 적중','ok']:pw<.1?['⚡⚡ 대이변','up2']:pw<.25?['⚡ 이변','up']:['✗ 빗나감','mid']; }
 function _mcPredict(m,history,start){
   if(_mcPredCache.has(m.id)) return _mcPredCache.get(m.id);
   let r=null;
