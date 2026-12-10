@@ -535,7 +535,6 @@ function matchCardHTML(m,isAdmin=false){
 
   return `<div class="match-card${isPend?' mc-pending':''}" id="mc-${m.id}" onclick="openMatchDetail('${m.id}',${isAdmin})">
     ${isPend?'<div class="mc-pend-tag">승인 대기 중</div>':''}
-    ${_mcPredSlot(m)}
     <div class="mc-scoreboard">
       ${teamHTML(teamA,aWin)}
       <div class="mc-score-mid">
@@ -544,6 +543,7 @@ function matchCardHTML(m,isAdmin=false){
       </div>
       ${teamHTML(teamB,!aWin)}
     </div>
+    ${_mcPredSlot(m)}
     ${(m.note||m.admin_note)?`<div style="font-size:.78rem;color:var(--text-muted);padding:5px 14px 8px;text-align:center;border-top:1px solid var(--border);line-height:1.5;word-break:break-word;">${[m.note,m.admin_note].filter(Boolean).map(escHtml).join(' · ')}</div>`:''}
     ${isAdmin&&m.status==='pending'?`<div class="btn-row" style="padding:6px 8px 8px;" onclick="event.stopPropagation()"><button class="btn btn-success btn-xs" onclick="approveMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>승인</button><button class="btn btn-danger btn-xs" onclick="confirmRejectMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>반려</button><button class="btn btn-warn btn-xs" onclick="openEditMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>수정</button></div>`:''}
   </div>`;

@@ -174,7 +174,7 @@ body.light-mode .match-card{border-left:3px solid var(--primary)}
 .mc-scoreboard .mc-score-row{justify-content:center;margin:0;font-variant-numeric:tabular-nums}
 /* 경기 기록 카드 하단 예측 줄(2026-12-10): 신뢰도 | 예상 점수 | 판정 */
 .mc-scoreboard{grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr)}.mc-scoreboard .mc-sep{width:.6rem;text-align:center}
-.mc-pred{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);gap:0 4px;align-items:center;border-bottom:1px solid var(--border);padding:4px 6px;min-height:25px;box-sizing:border-box;font-size:.68rem;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.mc-pred{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);gap:0 4px;align-items:center;border-top:1px solid var(--border);padding:4px 6px;min-height:25px;box-sizing:border-box;font-size:.68rem;color:var(--text-muted);font-variant-numeric:tabular-nums}
 .mc-pc{display:flex;justify-content:center;align-items:center;gap:5px;white-space:nowrap;padding-right:26px}
 .mc-sig{display:inline-flex;gap:2px;align-items:flex-end;height:12px}.mc-sig i{width:3px;border-radius:1px;background:var(--text-dim);opacity:.3}
 .mc-sig i:nth-child(1){height:4px}.mc-sig i:nth-child(2){height:6.5px}.mc-sig i:nth-child(3){height:9px}.mc-sig i:nth-child(4){height:11.5px}.mc-sig i.on{background:var(--lc);opacity:1}
