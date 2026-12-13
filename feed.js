@@ -366,7 +366,7 @@ function feedDateHeader(dateStr,count){
   return `<div class="feed-day-head" onclick="openDateSummaryPage('${dateStr}')"><b>${label}</b>${count>1?`<span>${count}경기</span>`:''}</div>`;
 }
 
-/* ── 그날의 MVP: 승수 1위, 같으면 득실차 1위, 그래도 같으면 공동 MVP (경기 수 문턱 없음)
+/* ── 그날의 MVP: 승률 1위, 같으면 다승, 그다음 득실, 셋 다 같으면 공동 MVP (경기 수 문턱 없음, 2026-12-13)
    기준 = 그날 승인 경기 전체(검색·필터 무관): 대시보드가 받아 둔 전체 경기 캐시, 없으면 화면 목록.
    비회원(id 없음)은 이름으로 묶는다 */
 function _feedDayMvp(dateStr,fallback){
@@ -380,9 +380,11 @@ function _feedDayMvp(dateStr,fallback){
     add(m.a1_id,m.a1_name,a>b,a-b); add(m.a2_id,m.a2_name,a>b,a-b); add(m.b1_id,m.b1_name,b>a,b-a); add(m.b2_id,m.b2_name,b>a,b-a);
   });
   const arr=Object.values(st); if(!arr.length) return null;
-  arr.sort((x,y)=>y.w-x.w||y.d-x.d);
+  // 2026-12-13 사용자 결정: 승률 → 다승 → 득실, 셋 다 같으면 공동
+  const wr=r=>r.w/(r.w+r.l||1);
+  arr.sort((x,y)=>wr(y)-wr(x)||y.w-x.w||y.d-x.d);
   const top=arr[0]; if(!top.w) return null;
-  return arr.filter(r=>r.w===top.w&&r.d===top.d);
+  return arr.filter(r=>wr(r)===wr(top)&&r.w===top.w&&r.d===top.d);
 }
 function _feedDayMvpHTML(dateStr,fallback){
   const mv=_feedDayMvp(dateStr,fallback); if(!mv) return '';
@@ -445,12 +447,12 @@ async function renderDateSummaryContent(dateStr){
     });
   });
   const players=Object.values(playerMap);
-  // 정렬 = MVP와 같은 기준: 승수 → 득실차 → 승률 (2026-10-05)
+  // 정렬 = MVP와 같은 기준: 승률 → 다승 → 득실 (2026-12-13, 이전 2026-10-05는 승수 → 득실차 → 승률)
   const sortByWR=arr=>[...arr].sort((a,b)=>{
     const wrA=a.wins/(a.wins+a.losses||1), wrB=b.wins/(b.wins+b.losses||1);
-    return b.wins-a.wins||b.diff-a.diff||wrB-wrA;
+    return wrB-wrA||b.wins-a.wins||b.diff-a.diff; // 2026-12-13: 승률 → 다승 → 득실
   });
-  // MVP는 경기 내역 카드와 같은 기준(_feedDayMvp: 승수→득실차, 동률 공동). 비회원은 이름으로 맞춘다
+  // MVP는 경기 내역 카드와 같은 기준(_feedDayMvp: 승률→다승→득실, 동률 공동). 비회원은 이름으로 맞춘다
   const mvps=_feedDayMvp(dateStr,allM)||[];
   const mvpKeys=new Set(mvps.map(r=>r.id||('name:'+r.nm)));
   const mvpName=r=>(r.id&&(users.find(u=>u.id===r.id)||{}).name)||r.nm||'?';
@@ -477,10 +479,10 @@ async function renderDateSummaryContent(dateStr){
       <div style="min-width:0"><div style="font-size:.68rem;color:var(--text-muted);">${mvps.length>1?'공동 MVP':'오늘의 MVP'}</div><div style="font-size:.92rem;font-weight:700;">${mvps.map(r=>escHtml(mvpName(r))).join('·')} <span style="font-size:.75rem;color:var(--text-muted);font-weight:400;">${mvps[0].w}승 ${mvps[0].l}패 · 득실 ${mvps[0].d>0?'+':''}${mvps[0].d}</span></div></div>
     </div>`:'')+
     `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;"><div style="font-size:.78rem;color:var(--text-muted);">총 ${allM.length}경기 · 참석 ${players.length}명</div>${ME?.role==='admin'?`<button type="button" onclick="_dsSaveRankImage('${dateStr}')" style="flex-shrink:0;border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:999px;padding:5px 12px;font-family:inherit;font-size:.76rem;font-weight:700;cursor:pointer;">순위 이미지 저장</button>`:''}</div>`+
-    // 순위: 정렬 기준(승수·득실차·승률)이 같으면 공동 순위 (1,1,3 방식)
+    // 순위: 정렬 기준(승률·다승·득실)이 같으면 공동 순위 (1,1,3 방식)
     (()=>{
       const sorted=sortByWR(players);
-      const same=(a,b)=>a.wins===b.wins&&a.diff===b.diff&&a.losses===b.losses;
+      const same=(a,b)=>a.wins===b.wins&&a.losses===b.losses&&a.diff===b.diff; // 승률·다승·득실이 모두 같음
       let rank=0;
       return sorted.map((p,i)=>{
         if(i===0||!same(p,sorted[i-1])) rank=i+1;
@@ -492,7 +494,7 @@ async function renderDateSummaryContent(dateStr){
 
 /* ── 경기 카드: hsdTV 스타일 (좌우 팀 + 가운데 점수) ── */
 /* ── 오늘의 순위 이미지(관리자 전용, 2026-12-13 시안 1안) ──
-   날짜 요약과 같은 기준: 승 → 득실 → 승률, 승·패·득실이 모두 같으면 순위 숫자 위에 '공동'. 흰 바탕 두 단, 1~3위 번호만 강조색.
+   날짜 요약과 같은 기준: 승률 → 다승 → 득실(2026-12-13), 승·패·득실이 모두 같으면 순위 숫자 위에 '공동'. 흰 바탕 두 단, 1~3위 번호만 강조색.
    글꼴은 Pretendard를 그때만 불러오고(실패하면 Noto Sans KR). 저장은 미리보기 팝업에서 공유/저장/길게 눌러 저장 */
 function _dsRankRows(ms,users){
   const st={};
@@ -501,7 +503,7 @@ function _dsRankRows(ms,users){
   ms.forEach(m=>{ const a=+m.score_a||0,b=+m.score_b||0; if(a===b) return;
     add(m.a1_id,m.a1_name,a>b,a-b); add(m.a2_id,m.a2_name,a>b,a-b); add(m.b1_id,m.b1_name,b>a,b-a); add(m.b2_id,m.b2_name,b>a,b-a); });
   const wr=r=>r.w/(r.w+r.l||1);
-  const arr=Object.values(st).sort((x,y)=>y.w-x.w||y.d-x.d||wr(y)-wr(x));
+  const arr=Object.values(st).sort((x,y)=>wr(y)-wr(x)||y.w-x.w||y.d-x.d);
   const same=(a,b)=>!!(a&&b)&&a.w===b.w&&a.d===b.d&&a.l===b.l; let rank=0;
   arr.forEach((r,i)=>{ if(i===0||!same(r,arr[i-1])) rank=i+1; r.rank=rank; r.tied=same(r,arr[i-1])||same(r,arr[i+1]); });
   return arr;

@@ -750,7 +750,8 @@ async function awardLoadDay(){
       r.d+=onA?(+m.score_a||0)-(+m.score_b||0):(+m.score_b||0)-(+m.score_a||0);
     });
   });
-  const list=Object.values(map).sort((a,b)=>b.w-a.w||b.d-a.d||a.l-b.l);
+  const wr=r=>r.w/(r.w+r.l||1);
+  const list=Object.values(map).sort((a,b)=>wr(b)-wr(a)||b.w-a.w||b.d-a.d); // 2026-12-13: 승률 → 다승 → 득실(날짜 요약·MVP와 같음)
   let rank=0;
   list.forEach((r,i)=>{
     const p=list[i-1];
