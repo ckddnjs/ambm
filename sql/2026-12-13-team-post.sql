@@ -1,0 +1,5 @@
+-- 12/13 단체전 팀전 카드 게시 (소식 category='team', v2 JSON)
+insert into community_posts (category, title, body, author_id, author_name)
+select 'team', $t$12월 13일 팀전 · 팀월호 라운드 3:2 승리$t$, $b${"v":2,"date":"2026-12-13","unit":"round","players":25,"games":24,"teams":[{"name":"팀월호","wins":3,"games":15,"pts":453,"members":["이월호","류우승","강민주","김두범","김종호","류종선","박상민","임지훈","조강희","차종만","김유경","채은미"]},{"name":"팀오승","wins":2,"games":9,"pts":413,"members":["권오승","성준오","강창원","김강석","김동규","김선구","김성민","김성환","류현준","서보용","이현직","고영인","장미란"]}],"rounds":[{"pts":[93,88],"games":[3,2]},{"pts":[84,98],"games":[2,3]},{"pts":[93,96],"games":[2,3]},{"pts":[105,66],"games":[5,0]},{"pts":[78,65],"games":[3,1]}],"mvp":[{"name":"채은미","team":"팀월호","w":4,"l":0,"d":26},{"name":"강민주","team":"팀월호","w":4,"l":1,"d":11},{"name":"김유경","team":"팀월호","w":3,"l":1,"d":13}],"best":{"name":"김선구","team":"팀오승","w":3,"l":2,"d":13}}$b$, '0b8e3098-b0be-43ee-9729-07702141b005', '강창원'
+where not exists (select 1 from community_posts where category='team' and body::text like '%"date":"2026-12-13"%' or (category='team' and body::text like '%"date": "2026-12-13"%'))
+returning id, title, created_at;

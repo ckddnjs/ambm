@@ -7,7 +7,7 @@
    오른쪽 숫자: 보통 팀을 상대로 10판 중 이기는 판 수. 점=추정 실력, 선=95% 범위. */
 const _SG_PAR={tau:0.08750628,dl:0.0143731,ka:0.00247875,s:0.95046261};
 const _SG_ORIGIN=[2026,5];   // 월 번호 0 = 2026-05 (첫 경기 달)
-const _SG_ACC=61.4, _SG_MIN=10;
+const _SG_ACC=61.4, _SG_MIN=10, _SG_SHOW=10; // _SG_SHOW: 12/6 공용화 때 지워져 분석>전체가 하얗게 나오던 문제 복구(2026-12-13)
 let _sgMemo={key:'',rows:null};
 
 /* 계산은 lib/skill_core.js(MCP 서버와 공용) */

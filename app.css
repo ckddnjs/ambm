@@ -184,6 +184,21 @@ body.light-mode .match-card{border-left:3px solid var(--primary)}
 .mc-pn{min-width:1.8rem;text-align:center;font-size:.8rem;font-weight:500;color:var(--text-dim)}.mc-pn.pw{font-weight:800;color:var(--text)}.mc-pes{width:.6rem;text-align:center;color:var(--text-dim)}
 .mc-pv{justify-self:center;font-weight:800;white-space:nowrap}.mc-pv.ok{color:#8FD3FF;font-weight:700}.mc-pv.mid{color:var(--text-dim);font-weight:600}body.light-mode .mc-pv.ok{color:#1C86C8}.mc-pv.up{color:#FF8A5B}.mc-pv.up2{color:#FF5C5C}
 body.light-mode .mc-pv.up{color:#D2601F}body.light-mode .mc-pv.up2{color:#D23C3C}
+/* 2026-12-13 예측 접기(시안 2안): 예측 줄은 카드를 누르면 펼침, 자세히=가운데 팝업 */
+.match-card:not(.mc-open) .mc-pbox{display:none}
+.mc-more{text-align:right;font-size:.7rem;font-weight:700;color:var(--primary);padding:0 10px 6px;cursor:pointer}
+.mc-utag{font-size:.6rem;line-height:1.1;margin-top:1px;text-align:center}
+#modal-match.center .modal{border-radius:20px;width:calc(100% - 32px);max-width:440px}
+#modal-match.center .modal-handle{display:none}
+.mcd-h{font-size:.95rem;font-weight:800;margin-bottom:10px}.mcd-h small{font-size:.72rem;color:var(--text-muted);font-weight:500;margin-left:6px}
+.mcd-prob{display:flex;justify-content:space-between;gap:8px;font-size:.76rem;color:var(--text-muted)}.mcd-prob b{color:var(--text);font-size:.88rem}
+.mcd-bar{height:6px;border-radius:3px;background:var(--border);margin:6px 0 8px;overflow:hidden}.mcd-bar i{display:block;height:100%;background:var(--primary)}
+.mcd-rows div{display:flex;justify-content:space-between;font-size:.84rem;padding:6px 0;border-bottom:1px solid var(--border)}.mcd-rows span{color:var(--text-muted)}
+.mcd-why{font-size:.74rem;color:var(--text-muted);line-height:1.55;margin:8px 0 12px}
+.mcd-sec{font-size:.82rem;font-weight:800;margin:4px 0}.mcd-sec small{font-weight:500;color:var(--text-muted);font-size:.68rem;margin-left:6px}
+.mcd-pl{display:flex;align-items:center;gap:8px;font-size:.84rem;padding:4px 0}.mcd-pl span{flex:1}.mcd-pl small{color:var(--text-muted);font-size:.7rem}.mcd-pl b{width:36px;text-align:right}
+.mcd-pl.gap{border-top:1px dashed var(--border);margin-top:4px;padding-top:8px}
+.mcd-foot{font-size:.66rem;color:var(--text-dim);margin-top:8px}
 .match-card.mc-pending{border-style:dashed}
 .match-card.mc-pending>*:not(.mc-pend-tag):not(.btn-row){opacity:.5}
 .mc-pend-tag{font-size:.66rem;font-weight:700;color:var(--accent);text-align:center;padding:5px 0 0}

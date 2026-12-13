@@ -533,17 +533,17 @@ function matchCardHTML(m,isAdmin=false){
 
   const isPend=m.status==='pending';
 
-  return `<div class="match-card${isPend?' mc-pending':''}" id="mc-${m.id}" onclick="openMatchDetail('${m.id}',${isAdmin})">
+  return `<div class="match-card${isPend?' mc-pending':''}" id="mc-${m.id}" onclick="_mcTap('${m.id}',${isAdmin})">
     ${isPend?'<div class="mc-pend-tag">승인 대기 중</div>':''}
     <div class="mc-scoreboard">
       ${teamHTML(teamA,aWin)}
       <div class="mc-score-mid">
         ${h2hLabel?`<span class="mc-h2h-txt">${h2hLabel}</span>`:''}
-        <div class="mc-score-row"><span class="mc-score-num ${aWin?'mc-score-win':'mc-score-lose'}">${m.score_a}</span><span class="mc-sep">:</span><span class="mc-score-num ${!aWin?'mc-score-win':'mc-score-lose'}">${m.score_b}</span></div>
+        <div class="mc-score-row"><span class="mc-score-num ${aWin?'mc-score-win':'mc-score-lose'}">${m.score_a}</span><span class="mc-sep">:</span><span class="mc-score-num ${!aWin?'mc-score-win':'mc-score-lose'}">${m.score_b}</span></div>${_mcUpTag(m)}
       </div>
       ${teamHTML(teamB,!aWin)}
     </div>
-    ${_mcPredSlot(m)}
+    ${_mcPredSlot(m,isAdmin)}
     ${(m.note||m.admin_note)?`<div style="font-size:.78rem;color:var(--text-muted);padding:5px 14px 8px;text-align:center;border-top:1px solid var(--border);line-height:1.5;word-break:break-word;">${[m.note,m.admin_note].filter(Boolean).map(escHtml).join(' · ')}</div>`:''}
     ${isAdmin&&m.status==='pending'?`<div class="btn-row" style="padding:6px 8px 8px;" onclick="event.stopPropagation()"><button class="btn btn-success btn-xs" onclick="approveMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>승인</button><button class="btn btn-danger btn-xs" onclick="confirmRejectMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>반려</button><button class="btn btn-warn btn-xs" onclick="openEditMatch('${m.id}')"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>수정</button></div>`:''}
   </div>`;
@@ -572,7 +572,9 @@ function _mcPredict(m,history,start){
       const F=SC.fit(pre,{par:_SG_PAR,origin:_SG_ORIGIN,keyOf});
       const keys=[[m.a1_id,m.a1_name],[m.a2_id,m.a2_name],[m.b1_id,m.b1_name],[m.b2_id,m.b2_name]].map(([id,n])=>keyOf(id,n));
       const tp=SC.teamProb(F,keys.slice(0,2),keys.slice(2));
-      r={p:tp.p,exp:SC.expectedScore(tp.share,Math.max(sa,sbs)||21),thin:keys.some(k=>{const p=F.players.get(k);return !p||p.g<5;})};
+      const names=[m.a1_name,m.a2_name,m.b1_name,m.b2_name];
+      const pl=keys.map((k,i)=>{const p=SC.get(F,k);return {n:names[i]||'?',g:p.g||0,w10:SC.playerView(F,p).w10};});
+      r={p:tp.p,exp:SC.expectedScore(tp.share,Math.max(sa,sbs)||21),thin:keys.some(k=>{const p=F.players.get(k);return !p||p.g<5;}),pl};
     }
   }catch(e){ console.warn('[경기 카드 예측]',e); }
   _mcPredCache.set(m.id,r);
@@ -586,12 +588,34 @@ function _mcPredInner(m,r){
   return `<span class="mc-pc l${shown}"><span class="mc-sig">${bars}</span>${_MC_WORD[shown]}</span><div class="mc-pmid"><div class="mc-pex"><em>예상</em><span class="mc-pn${r.exp[0]>r.exp[1]?' pw':''}">${r.exp[0]}</span><span class="mc-pes">:</span><span class="mc-pn${r.exp[1]>r.exp[0]?' pw':''}">${r.exp[1]}</span></div></div>${v?`<span class="mc-pv ${v[1]}">${v[0]}</span>`:'<span></span>'}`;
 }
 document.addEventListener('scroll',()=>{ if(!_mcFillTimer&&document.querySelector('.mc-pred[data-pid]')) _mcFillTimer=setTimeout(_mcFill,120); },{capture:true,passive:true});
-function _mcPredSlot(m){
+/* 2026-12-13 시안 2안: 예측 줄은 접어 두고 카드를 누르면 펼친다(한 번에 한 장). 접힌 카드에는 이변·대이변만 점수 밑에 표시.
+   펼친 줄의 '자세히 ›' = 경기 상세 팝업(가운데)에 AI 예측 세부를 함께 보여 준다. 예측이 없는 카드(승인 대기 등)는 누르면 바로 상세. */
+function _mcPredSlot(m,isAdmin=false){
   if(m.status!=='approved'||m.score_a==null||m.score_b==null) return '';
   _mcMatchById.set(m.id,m);
-  if(_mcPredCache.has(m.id)){ const r=_mcPredCache.get(m.id); return r?`<div class="mc-pred">${_mcPredInner(m,r)}</div>`:''; }
+  const more=`<div class="mc-more" onclick="event.stopPropagation();openMatchDetail('${m.id}',${isAdmin})">자세히 ›</div>`;
+  if(_mcPredCache.has(m.id)){ const r=_mcPredCache.get(m.id); return r?`<div class="mc-pbox"><div class="mc-pred">${_mcPredInner(m,r)}</div>${more}</div>`:''; }
   if(!_mcFillTimer) _mcFillTimer=setTimeout(_mcFill,30);
-  return `<div class="mc-pred" data-pid="${m.id}"></div>`;
+  return `<div class="mc-pbox"><div class="mc-pred" data-pid="${m.id}"></div>${more}</div>`;
+}
+/* 접힌 카드 점수 밑 표시: 이변·대이변만 */
+function _mcUpHTML(m,r){
+  const sa=Number(m.score_a), sbs=Number(m.score_b);
+  if(!r||sa===sbs) return '';
+  const v=_mcVerdict(sa>sbs?r.p:1-r.p);
+  return v[1]==='up'||v[1]==='up2'?`<span class="mc-pv ${v[1]}">${v[0]}</span>`:'';
+}
+function _mcUpTag(m){
+  if(m.status!=='approved'||m.score_a==null||m.score_b==null) return '';
+  if(_mcPredCache.has(m.id)){ const h=_mcUpHTML(m,_mcPredCache.get(m.id)); return h?`<div class="mc-utag">${h}</div>`:''; }
+  return `<div class="mc-utag" data-uid="${m.id}"></div>`;
+}
+function _mcTap(id,isAdmin){
+  const card=document.getElementById('mc-'+id);
+  if(!card||!card.querySelector('.mc-pbox')){ openMatchDetail(id,isAdmin); return; }
+  const open=!card.classList.contains('mc-open');
+  document.querySelectorAll('.match-card.mc-open').forEach(c=>c.classList.remove('mc-open'));
+  if(open){ card.classList.add('mc-open'); if(card.querySelector('.mc-pred[data-pid]')&&!_mcFillTimer) _mcFillTimer=setTimeout(_mcFill,0); }
 }
 async function _mcFill(){
   _mcFillTimer=null;
@@ -607,14 +631,43 @@ async function _mcFill(){
     const start=(typeof ensureSeasonStart==='function'?await ensureSeasonStart():'')||'2000-01-01';
     for(const el of [...document.querySelectorAll('.mc-pred[data-pid]')]){
       if(!el.isConnected) continue;
-      const rc=el.getBoundingClientRect(); if(rc.height&&rc.top>innerHeight*1.5) continue; // 화면 아래 카드는 스크롤할 때 채움
+      const card=el.closest('.match-card')||el;
+      const rc=card.getBoundingClientRect(); if(rc.height&&rc.top>innerHeight*1.5) continue; // 화면 아래 카드는 스크롤할 때 채움(예측 줄은 접혀 있으므로 카드 위치로 판단)
       const m=_mcMatchById.get(el.dataset.pid);
       const r=m&&history.length?_mcPredict(m,history,start):null;
-      if(r){ el.innerHTML=_mcPredInner(m,r); el.removeAttribute('data-pid'); } else el.remove();
+      const ut=card.querySelector('.mc-utag[data-uid]');
+      if(ut){ ut.innerHTML=r?_mcUpHTML(m,r):''; ut.removeAttribute('data-uid'); }
+      if(r){ el.innerHTML=_mcPredInner(m,r); el.removeAttribute('data-pid'); } else (el.closest('.mc-pbox')||el).remove();
       await new Promise(res=>setTimeout(res,0));
     }
   }catch(e){ console.warn('[경기 카드 예측 채우기]',e); }
   finally{ _mcFillBusy=false; }
+}
+
+/* 경기 상세 팝업 맨 위 AI 예측 세부(2026-12-13 시안 2안) */
+function _mcDetailPredHTML(m){
+  if(m.status!=='approved'||m.score_a==null||m.score_b==null) return '';
+  let r=_mcPredCache.get(m.id);
+  if(r===undefined){ const h=window._allMatchesCache||[]; if(h.length&&globalThis.SKILL_CORE) r=_mcPredict(m,h,''); }
+  if(!r||!Array.isArray(r.pl)) return '';
+  const sa=Number(m.score_a), sbs=Number(m.score_b), pa=Math.round(r.p*100);
+  const pw=sa>sbs?r.p:1-r.p, v=sa!==sbs?_mcVerdict(pw):null;
+  const tn=(a,b)=>[a,b].filter(Boolean).map(escHtml).join('·');
+  const pl=r.pl.map((x,i)=>`<div class="mcd-pl${i===2?' gap':''}"><span>${escHtml(x.n)}</span><small>${+x.g}경기</small><b>${(+x.w10).toFixed(1)}</b></div>`).join('');
+  return `<div class="mcd">
+    <div class="mcd-h">AI 예측${m.round_no?`<small>${+m.round_no}라운드${m.court_no?` ${+m.court_no}코트`:''}</small>`:''}</div>
+    <div class="mcd-prob"><span>${tn(m.a1_name,m.a2_name)} <b>${pa}%</b></span><span><b>${100-pa}%</b> ${tn(m.b1_name,m.b2_name)}</span></div>
+    <div class="mcd-bar"><i style="width:${pa}%"></i></div>
+    <div class="mcd-rows">
+      <div><span>예상 점수</span><b>${+r.exp[0]} : ${+r.exp[1]}</b></div>
+      <div><span>실제 점수</span><b>${sa} : ${sbs}</b></div>
+      ${v?`<div><span>판정</span><b class="mc-pv ${v[1]}">${v[0]}</b></div>`:''}
+    </div>
+    ${v?`<div class="mcd-why">이긴 팀의 경기 전 예상 승률이 ${Math.round(pw*100)}%였어요. 50% 이상이면 적중, 25~50%면 빗나감, 10~25%면 이변, 10% 미만이면 대이변이에요.</div>`:''}
+    <div class="mcd-sec">선수 실력<small>10판 중 이기는 판 · 경기 수</small></div>
+    ${pl}
+    <div class="mcd-foot">이 경기 전까지의 모든 승인 경기로 계산${r.thin?' · 5경기 미만 선수가 있어 신뢰도를 한 단계 낮춤':''}</div>
+  </div><hr class="section-divider">`;
 }
 
 async function openMatchDetail(id,isAdmin=false){
@@ -627,7 +680,9 @@ async function openMatchDetail(id,isAdmin=false){
   const createdAt=m.created_at?fmtDate(m.created_at,true):'-';
   const approvedAt=m.approved_at?fmtDate(m.approved_at,true):'-';
   document.getElementById('modal-match-title').textContent=`경기 상세 — ${fmtMatchDate(m.match_date)}`;
-  document.getElementById('modal-match-body').innerHTML=`
+  const _pred=_mcDetailPredHTML(m);
+  document.getElementById('modal-match').classList.toggle('center',!!_pred);
+  document.getElementById('modal-match-body').innerHTML=_pred+`
     <div class="detail-row"><span class="detail-key">종목</span><span class="detail-val">🏸 복식</span></div>
     <div class="detail-row"><span class="detail-key">상태</span><span class="detail-val">${statusBadge(m.status)}</span></div>
     <div class="detail-row"><span class="detail-key">경기일</span><span class="detail-val">${fmtMatchDate(m.match_date)}</span></div>
