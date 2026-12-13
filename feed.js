@@ -492,7 +492,7 @@ async function renderDateSummaryContent(dateStr){
 
 /* ── 경기 카드: hsdTV 스타일 (좌우 팀 + 가운데 점수) ── */
 /* ── 오늘의 순위 이미지(관리자 전용, 2026-12-13 시안 1안) ──
-   날짜 요약과 같은 기준: 승 → 득실 → 승률, 승·패·득실이 모두 같으면 '공동'. 흰 바탕 두 단, 1~3위 번호만 강조색.
+   날짜 요약과 같은 기준: 승 → 득실 → 승률, 승·패·득실이 모두 같으면 순위 숫자 위에 '공동'. 흰 바탕 두 단, 1~3위 번호만 강조색.
    글꼴은 Pretendard를 그때만 불러오고(실패하면 Noto Sans KR). 저장은 미리보기 팝업에서 공유/저장/길게 눌러 저장 */
 function _dsRankRows(ms,users){
   const st={};
@@ -526,9 +526,11 @@ function _dsRankCanvas(rows,dateStr){
   g.fillStyle=C.ln; g.fillRect(W/2-1,HEAD,2,half*RH);
   rows.forEach((r,i)=>{
     const col=i<half?0:1, x=P+col*colW+(col?28:0), y=HEAD+(i%half)*RH, xr=P+col*colW+colW-(col?0:28);
-    g.textAlign='center'; g.fillStyle=r.rank<=3?C.ac:C.mu; g.font=F(800,42); g.fillText(String(r.rank),x+18,y+RH/2+14);
+    g.textAlign='center'; g.fillStyle=r.rank<=3?C.ac:C.mu;
+    if(r.tied){ g.font=F(700,24); g.fillText('공동',x+18,y+RH/2-18); g.font=F(800,40); g.fillText(String(r.rank),x+18,y+RH/2+30); } // 공동은 순위 숫자 위에
+    else { g.font=F(800,42); g.fillText(String(r.rank),x+18,y+RH/2+14); }
     g.textAlign='left'; g.fillStyle=C.tx; g.font=F(800,44); g.fillText(r.name,x+72,y+RH/2-6);
-    g.fillStyle=C.mu; g.font=F(500,30); g.fillText(`${r.w}승 ${r.l}패${r.tied?' · 공동':''}`,x+72,y+RH/2+38);
+    g.fillStyle=C.mu; g.font=F(500,30); g.fillText(`${r.w}승 ${r.l}패`,x+72,y+RH/2+38);
     g.textAlign='right'; g.fillStyle=C.tx; g.font=F(800,42); g.fillText((r.d>0?'+':'')+r.d,xr,y+RH/2+14);
   });
   g.textAlign='left';
