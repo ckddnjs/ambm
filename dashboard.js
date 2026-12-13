@@ -1789,7 +1789,7 @@ function renderBump(){
   const top=Object.keys(last).filter(id=>last[id]<=TOPN).sort((a,b)=>last[a]-last[b]);
   if(!top.length){wrap.innerHTML='<div style="font-size:.8rem;color:var(--text-muted);text-align:center;padding:20px 0;">5경기 이상 회원이 아직 없어요</div>';return;}
 
-  // 색은 강조색 하나: 1위=강조색, 2·3위=글자색, 나머지=흐린 회색(2026-12-13 시안 1안). 누른 선은 강조색.
+  // 색은 강조색 하나: 1위=강조색, 2·3위=회청(파랑 계열 차분한 색, 12/13 색 시안 4번), 나머지=흐린 회색(2026-12-13 시안 1안). 누른 선은 강조색.
   const W=wrap.offsetWidth||330, rowH=26;
   const pad={l:26,r:92,t:12,b:26};
   const H=pad.t+pad.b+rowH*OUT;
@@ -1815,7 +1815,7 @@ function renderBump(){
   const order=hl?base.filter(id=>id!==hl).concat(top.includes(hl)?[hl]:[]):base;
   order.forEach(id=>{
     const ti=top.indexOf(id), key=ti<3, on=hl&&id===hl;
-    const c=(on||ti===0)?'var(--primary)':key?'var(--text)':'var(--text-dim)';
+    const c=(on||ti===0)?'var(--primary)':key?(document.body.classList.contains('light-mode')?'#6F8499':'#8FA3B8'):'var(--text-dim)';
     const dim=hl&&id!==hl;
     const pts=weekRank.map((wr2,i)=>({x:xOf(i),y:yOf(wr2[id]||OUT),out:!wr2[id]||wr2[id]>TOPN}));
     svg+=`<g opacity="${dim?.18:(key||on?1:.55)}" style="cursor:pointer" onclick="_bumpHl('${String(id).replace(/'/g,'')}')">`;
