@@ -476,7 +476,7 @@ async function renderDateSummaryContent(dateStr){
       <span style="font-size:1.2rem;">🏆</span>
       <div style="min-width:0"><div style="font-size:.68rem;color:var(--text-muted);">${mvps.length>1?'공동 MVP':'오늘의 MVP'}</div><div style="font-size:.92rem;font-weight:700;">${mvps.map(r=>escHtml(mvpName(r))).join('·')} <span style="font-size:.75rem;color:var(--text-muted);font-weight:400;">${mvps[0].w}승 ${mvps[0].l}패 · 득실 ${mvps[0].d>0?'+':''}${mvps[0].d}</span></div></div>
     </div>`:'')+
-    `<div style="font-size:.78rem;color:var(--text-muted);margin-bottom:4px;">총 ${allM.length}경기 · 참석 ${players.length}명</div>`+
+    `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;"><div style="font-size:.78rem;color:var(--text-muted);">총 ${allM.length}경기 · 참석 ${players.length}명</div>${ME?.role==='admin'?`<button type="button" onclick="_dsSaveRankImage('${dateStr}')" style="flex-shrink:0;border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:999px;padding:5px 12px;font-family:inherit;font-size:.76rem;font-weight:700;cursor:pointer;">순위 이미지 저장</button>`:''}</div>`+
     // 순위: 정렬 기준(승수·득실차·승률)이 같으면 공동 순위 (1,1,3 방식)
     (()=>{
       const sorted=sortByWR(players);
@@ -491,6 +491,78 @@ async function renderDateSummaryContent(dateStr){
 }
 
 /* ── 경기 카드: hsdTV 스타일 (좌우 팀 + 가운데 점수) ── */
+/* ── 오늘의 순위 이미지(관리자 전용, 2026-12-13 시안 1안) ──
+   날짜 요약과 같은 기준: 승 → 득실 → 승률, 승·패·득실이 모두 같으면 '공동'. 흰 바탕 두 단, 1~3위 번호만 강조색.
+   글꼴은 Pretendard를 그때만 불러오고(실패하면 Noto Sans KR). 저장은 미리보기 팝업에서 공유/저장/길게 눌러 저장 */
+function _dsRankRows(ms,users){
+  const st={};
+  const add=(id,nm,win,diff)=>{ if(!id&&!nm) return; const k=id||('n:'+nm); const u=id&&(users||[]).find(x=>x.id===id);
+    const r=st[k]||(st[k]={name:(u&&u.name)||nm||'?',w:0,l:0,d:0}); win?r.w++:r.l++; r.d+=diff; };
+  ms.forEach(m=>{ const a=+m.score_a||0,b=+m.score_b||0; if(a===b) return;
+    add(m.a1_id,m.a1_name,a>b,a-b); add(m.a2_id,m.a2_name,a>b,a-b); add(m.b1_id,m.b1_name,b>a,b-a); add(m.b2_id,m.b2_name,b>a,b-a); });
+  const wr=r=>r.w/(r.w+r.l||1);
+  const arr=Object.values(st).sort((x,y)=>y.w-x.w||y.d-x.d||wr(y)-wr(x));
+  const same=(a,b)=>!!(a&&b)&&a.w===b.w&&a.d===b.d&&a.l===b.l; let rank=0;
+  arr.forEach((r,i)=>{ if(i===0||!same(r,arr[i-1])) rank=i+1; r.rank=rank; r.tied=same(r,arr[i-1])||same(r,arr[i+1]); });
+  return arr;
+}
+let _dsFontP=null;
+function _dsLoadFont(){
+  if(!_dsFontP) _dsFontP=(async()=>{ try{
+    const f=new FontFace('PretendardImg',"url(https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/woff2/PretendardVariable.woff2) format('woff2-variations')",{weight:'45 920'});
+    await Promise.race([f.load(),new Promise((_,rej)=>setTimeout(()=>rej('timeout'),4000))]); document.fonts.add(f); return true;
+  }catch(e){ return false; } })();
+  return _dsFontP;
+}
+function _dsRankCanvas(rows,dateStr){
+  const W=1080, P=36, colW=(W-P*2)/2, RH=136, C={bg:'#FFFFFF',tx:'#191F28',mu:'#6B7684',ln:'#E5E8EB',ac:'#3182F6'};
+  const F=(w,s)=>`${w} ${s}px PretendardImg,'Noto Sans KR',sans-serif`;
+  const d=new Date(dateStr+'T00:00:00'), dt=`새벽민턴 · ${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
+  const half=Math.ceil(rows.length/2), HEAD=210, H=HEAD+half*RH+40;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d');
+  g.fillStyle=C.bg; g.fillRect(0,0,W,H);
+  g.fillStyle=C.mu; g.font=F(500,30); g.fillText(dt,P,88);
+  g.fillStyle=C.tx; g.font=F(800,58); g.fillText('오늘의 순위',P,165);
+  g.fillStyle=C.ln; g.fillRect(W/2-1,HEAD,2,half*RH);
+  rows.forEach((r,i)=>{
+    const col=i<half?0:1, x=P+col*colW+(col?28:0), y=HEAD+(i%half)*RH, xr=P+col*colW+colW-(col?0:28);
+    g.textAlign='center'; g.fillStyle=r.rank<=3?C.ac:C.mu; g.font=F(800,42); g.fillText(String(r.rank),x+18,y+RH/2+14);
+    g.textAlign='left'; g.fillStyle=C.tx; g.font=F(800,44); g.fillText(r.name,x+72,y+RH/2-6);
+    g.fillStyle=C.mu; g.font=F(500,30); g.fillText(`${r.w}승 ${r.l}패${r.tied?' · 공동':''}`,x+72,y+RH/2+38);
+    g.textAlign='right'; g.fillStyle=C.tx; g.font=F(800,42); g.fillText((r.d>0?'+':'')+r.d,xr,y+RH/2+14);
+  });
+  g.textAlign='left';
+  return cv;
+}
+async function _dsSaveRankImage(dateStr){
+  const ms=(window._allMatchesCache||[]).filter(m=>m.match_date===dateStr&&m.status==='approved');
+  if(!ms.length){ toast('이 날짜의 경기 데이터가 없어요'); return; }
+  await _dsLoadFont();
+  const cv=_dsRankCanvas(_dsRankRows(ms,window._profilesCache||[]),dateStr);
+  const blob=await new Promise(res=>cv.toBlob(res,'image/png'));
+  if(!blob){ toast('이미지를 만들지 못했어요'); return; }
+  const name=`새벽민턴_순위_${dateStr}.png`, url=URL.createObjectURL(blob);
+  let file=null; try{ file=new File([blob],name,{type:'image/png'}); }catch(e){}
+  const canShare=!!(file&&navigator.canShare&&navigator.canShare({files:[file]}));
+  const ov=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;z-index:700;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML=`<div style="background:var(--surface);border-radius:16px;padding:14px;max-width:440px;width:100%;max-height:92vh;display:flex;flex-direction:column;gap:10px;">
+    <div style="overflow-y:auto;border:1px solid var(--border);border-radius:10px;"><img src="${url}" alt="오늘의 순위" style="display:block;width:100%;"></div>
+    <div style="font-size:.74rem;color:var(--text-muted);text-align:center;">이미지를 길게 눌러 저장할 수도 있어요</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-ghost" style="flex:1" data-a="close">닫기</button>
+      <a class="btn btn-ghost" style="flex:1;text-align:center;text-decoration:none;" href="${url}" download="${name}">저장</a>
+      ${canShare?'<button class="btn btn-primary" style="flex:1" data-a="share">공유</button>':''}
+    </div></div>`;
+  const close=()=>{ ov.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); };
+  ov.addEventListener('click',async e=>{
+    const a=e.target.closest('[data-a]')?.dataset.a;
+    if(e.target===ov||a==='close') close();
+    else if(a==='share'){ try{ await navigator.share({files:[file],title:'오늘의 순위'}); }catch(err){} }
+  });
+  document.body.appendChild(ov);
+}
+
 function matchCardHTML(m,isAdmin=false){
   // 한 줄 점수판(2026-12-09, 후생동TV와 같은 구조): [A팀 이름] 점수 [B팀 이름].
   // 승/패 배지 없음 — 승패는 이름·점수 색으로. 내 팀에만 🟢/🔴 점(이름 바깥에 띄워 이름 위치가 밀리지 않게)
