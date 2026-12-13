@@ -1789,7 +1789,7 @@ function renderBump(){
   const top=Object.keys(last).filter(id=>last[id]<=TOPN).sort((a,b)=>last[a]-last[b]);
   if(!top.length){wrap.innerHTML='<div style="font-size:.8rem;color:var(--text-muted);text-align:center;padding:20px 0;">5경기 이상 회원이 아직 없어요</div>';return;}
 
-  const PAL=['#4D9FFF','#38C8FF','#FFC091','#FF8AB3','#C6A5FF','#FFE14A','#6FE8C8','#FF9A6B','#9FE870','#D9E85C'];
+  // 색은 강조색 하나: 1위=강조색, 2·3위=글자색, 나머지=흐린 회색(2026-12-13 시안 1안). 누른 선은 강조색.
   const W=wrap.offsetWidth||330, rowH=26;
   const pad={l:26,r:92,t:12,b:26};
   const H=pad.t+pad.b+rowH*OUT;
@@ -1811,16 +1811,18 @@ function renderBump(){
       svg+=`<text x="${xOf(i)}" y="${H-8}" text-anchor="middle" font-size="9.5" fill="var(--text-dim)">${ws.getMonth()+1}/${ws.getDate()}</text>`;
     }
   });
-  const order=hl?top.filter(id=>id!==hl).concat(top.includes(hl)?[hl]:[]):top;
+  const base=top.slice(3).concat(top.slice(0,3).reverse());   // 상위 3명을 맨 위에 그린다
+  const order=hl?base.filter(id=>id!==hl).concat(top.includes(hl)?[hl]:[]):base;
   order.forEach(id=>{
-    const c=PAL[top.indexOf(id)%PAL.length];
+    const ti=top.indexOf(id), key=ti<3, on=hl&&id===hl;
+    const c=(on||ti===0)?'var(--primary)':key?'var(--text)':'var(--text-dim)';
     const dim=hl&&id!==hl;
     const pts=weekRank.map((wr2,i)=>({x:xOf(i),y:yOf(wr2[id]||OUT),out:!wr2[id]||wr2[id]>TOPN}));
-    svg+=`<g opacity="${dim?.18:1}" style="cursor:pointer" onclick="_bumpHl('${String(id).replace(/'/g,'')}')">`;
+    svg+=`<g opacity="${dim?.18:(key||on?1:.55)}" style="cursor:pointer" onclick="_bumpHl('${String(id).replace(/'/g,'')}')">`;
     // 주차 구간별로 나눠 그려야 차례로 그려지는 애니메이션이 된다
     for(let i=1;i<pts.length;i++){
       const a=pts[i-1], p=pts[i];
-      svg+=`<path class="bmp-seg" pathLength="1" d="M${a.x.toFixed(1)} ${a.y.toFixed(1)} L${p.x.toFixed(1)} ${p.y.toFixed(1)}" fill="none" stroke="${c}" stroke-width="${hl&&id===hl?3.4:2.4}" stroke-linecap="round"${dl(id,i-1)}/>`;
+      svg+=`<path class="bmp-seg" pathLength="1" d="M${a.x.toFixed(1)} ${a.y.toFixed(1)} L${p.x.toFixed(1)} ${p.y.toFixed(1)}" fill="none" stroke="${c}" stroke-width="${on?3.4:key?2.6:1.6}" stroke-linecap="round"${dl(id,i-1)}/>`;
     }
     pts.forEach((p,i)=>{svg+=p.out
       ?`<circle class="bmp-fade" cx="${p.x}" cy="${p.y}" r="3" fill="var(--bg2)" stroke="${c}" stroke-width="1.4" stroke-dasharray="2 2"${dl(id,i)}/>`
@@ -1835,7 +1837,7 @@ function renderBump(){
       svg+=`<image href="${av}" x="${ax-8}" y="${lp.y-8}" width="16" height="16" clip-path="url(#${ci_})" preserveAspectRatio="xMidYMid slice"/>`;
     }else{
       svg+=`<circle cx="${ax}" cy="${lp.y}" r="8" fill="${c}" opacity=".9"/>`;
-      svg+=`<text x="${ax}" y="${lp.y+3.2}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0C0D10">${escHtml((nameOf[id]||'?').slice(0,1))}</text>`;
+      svg+=`<text x="${ax}" y="${lp.y+3.2}" text-anchor="middle" font-size="8.5" font-weight="800" fill="var(--bg)">${escHtml((nameOf[id]||'?').slice(0,1))}</text>`;
     }
     svg+=`<text x="${ax+13}" y="${lp.y+3.5}" font-size="10.5" font-weight="700" fill="${c}">${escHtml((nameOf[id]||'').slice(0,4))}</text>`;
     svg+=`</g></g>`;
