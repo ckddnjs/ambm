@@ -337,9 +337,9 @@ function renderMatchesWithDateHeaders(matches, fullCountByDate){
   const countByDate=fullCountByDate||{};
   if(!fullCountByDate) matches.forEach(m=>{ const d=m.match_date||''; countByDate[d]=(countByDate[d]||0)+1; });
   // 라운드 묶음(2026-12-09): 점수지로 등록한 날(round_no 있음)은 「5라운드」 같은 작은 제목 아래 코트 순으로.
-  // 라운드는 최신(큰 번호)부터 — 목록이 최신순이라. 같은 날 라운드 없는 경기는 「그 외」.
+  // 라운드는 1라운드부터 위에서 아래로(2026-12-20 사용자 지시). 같은 날 라운드 없는 경기는 맨 아래 「그 외」.
   const ordered=[]; let blk=[];
-  const flush=()=>{ if(blk.some(m=>m.round_no)) blk.sort((a,b)=>(b.round_no||0)-(a.round_no||0)||(a.court_no||0)-(b.court_no||0)); ordered.push(...blk); blk=[]; };
+  const flush=()=>{ if(blk.some(m=>m.round_no)) blk.sort((a,b)=>(a.round_no||1e9)-(b.round_no||1e9)||(a.court_no||0)-(b.court_no||0)); ordered.push(...blk); blk=[]; };
   matches.forEach(m=>{ if(blk.length&&blk[0].match_date!==m.match_date) flush(); blk.push(m); }); flush();
   const dayHasRound={};
   ordered.forEach(m=>{ if(m.round_no) dayHasRound[m.match_date||'']=true; });
