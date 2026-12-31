@@ -102,7 +102,17 @@ export default async function handler(req, res) {
     }
     const totalRefund = Object.values(refundByUser).reduce((s, v) => s + v, 0);
 
+    // 새 시작일 이후 경기가 이미 승인돼 있으면 청산가에 섞여 들어간다 → 미리보기에서 경고
+    const { count: newSeasonMatches, error: nsErr } = await sb.from('matches')
+      .select('id', { count: 'exact', head: true }).eq('status', 'approved').gte('match_date', newSeasonStart);
+    if (nsErr) return res.status(500).json({ error: '새 시즌 경기 확인 실패: ' + nsErr.message });
+    const { count: pendingMatches, error: pmErr } = await sb.from('matches')
+      .select('id', { count: 'exact', head: true }).eq('status', 'pending').lt('match_date', newSeasonStart);
+    if (pmErr) return res.status(500).json({ error: '승인 대기 경기 확인 실패: ' + pmErr.message });
+
     const summary = {
+      newSeasonMatches: newSeasonMatches || 0,
+      pendingMatches: pendingMatches || 0,
       currentSeason,
       currentSeasonStart: currentSeasonStart || '(없음·전체기간)',
       newSeason: currentSeason + 1,
@@ -161,10 +171,15 @@ export default async function handler(req, res) {
     }
 
     // ── 8. stock_trades 아카이브 (삭제 전 반드시 복사 성공 확인) ──
-    const { data: allTrades, error: readTradesErr } = await sb
-      .from('stock_trades').select('*');
-    if (readTradesErr) return res.status(500).json({ error: '거래내역 조회 실패: ' + readTradesErr.message });
-    if (allTrades && allTrades.length) {
+    // 1000행씩 끝까지 읽는다(한 번에 1000행 제한 — 덜 읽고 전체 삭제하면 나머지가 영영 사라짐)
+    const allTrades = [];
+    for (let off = 0; ; off += 1000) {
+      const { data, error } = await sb.from('stock_trades').select('*').order('id').range(off, off + 999);
+      if (error) return res.status(500).json({ error: '거래내역 조회 실패: ' + error.message });
+      allTrades.push(...data);
+      if (data.length < 1000) break;
+    }
+    if (allTrades.length) {
       const archiveRows = allTrades.map(t => {
         const { id, ...rest } = t;   // id 제외 (아카이브 테이블 자체 PK)
         return { ...rest, season: currentSeason };
@@ -207,13 +222,13 @@ export default async function handler(req, res) {
         note: JSON.stringify({
           season: currentSeason, newSeasonStart,
           holderCount: summary.holderCount, totalRefund,
-          tradesArchived: (allTrades || []).length,
+          tradesArchived: allTrades.length,
         }),
         created_at: new Date().toISOString(),
       });
     } catch (e) { /* 로그 실패는 무시 */ }
 
-    return res.status(200).json({ success: true, ...summary, tradesArchived: (allTrades || []).length });
+    return res.status(200).json({ success: true, ...summary, tradesArchived: allTrades.length });
   } catch (e) {
     return res.status(500).json({ error: '처리 중 오류: ' + (e?.message || String(e)) });
   }

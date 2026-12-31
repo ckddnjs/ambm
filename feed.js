@@ -175,13 +175,14 @@ async function _renderFeedInner(forceNameQ, token){
   }
   // 날짜별 전체 카운트는 목록 조회와 동시에 요청 (캐시 있으면 생략)
   const countReady=window._feedFullCountByDate?null
-    :sb.from('matches').select('match_date').eq('status','approved');
+    :fetchAllRows(()=>sb.from('matches').select('match_date').eq('status','approved'));
 
   const _MATCH_COLS='id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at,round_no,court_no';
-  let q=sb.from('matches').select(_MATCH_COLS)
+  const mkQ=()=>sb.from('matches').select(_MATCH_COLS)
     .eq('status','approved')
     .order('match_date',{ascending:false})
     .order('created_at',{ascending:false});
+  let q=mkQ();
 
   // 조합 검색 > 이름 검색 > 일반 배치 순으로 fetch 전략 결정
   const pf=window._feedPairFilter||null;
@@ -192,7 +193,7 @@ async function _renderFeedInner(forceNameQ, token){
       if(typeof ensureSeasonStart==='function') await ensureSeasonStart();
       if(window._seasonStart) q=q.gte('match_date',window._seasonStart);
     }
-  }else if(_feedNameQ) q=q.limit(2000);
+  }else if(_feedNameQ) q=fetchAllRows(mkQ);
   else q=q.range(0, _FEED_BATCH-1);
 
   let{data:matches,error:feedErr}=await q;
@@ -426,7 +427,7 @@ async function renderDateSummaryContent(dateStr){
   let users=window._profilesCache||[];
   if(!allMatches.length){
     const[mRes,uRes]=await Promise.all([
-      sb.from('matches').select('*').eq('status','approved'),
+      fetchAllRows(()=>sb.from('matches').select('*').eq('status','approved')),
       sb.from('profiles').select('id,name,avatar_url').eq('status','approved'),
     ]);
     allMatches=mRes.data||[]; users=uRes.data||[];
@@ -701,7 +702,7 @@ async function _mcFill(){
     for(let i=0;i<20&&!(globalThis.SKILL_CORE&&typeof _SG_PAR!=='undefined');i++) await new Promise(r=>setTimeout(r,150));
     let history=window._allMatchesCache||[];
     if(!history.length){
-      const {data}=await sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,created_at').eq('status','approved');
+      const {data}=await fetchAllRows(()=>sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,created_at').eq('status','approved'));
       history=data||[]; if(history.length&&!(window._allMatchesCache||[]).length) window._allMatchesCache=history;
     }
     const start=(typeof ensureSeasonStart==='function'?await ensureSeasonStart():'')||'2000-01-01';
@@ -924,7 +925,7 @@ async function prefetchFeed(){
     const cols='id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at,round_no,court_no';
     const [lst,dates]=await Promise.all([
       sb.from('matches').select(cols).eq('status','approved').order('match_date',{ascending:false}).order('created_at',{ascending:false}).range(0,_FEED_BATCH-1),
-      window._feedFullCountByDate?Promise.resolve(null):sb.from('matches').select('match_date').eq('status','approved'),
+      window._feedFullCountByDate?Promise.resolve(null):fetchAllRows(()=>sb.from('matches').select('match_date').eq('status','approved')),
     ]);
     if(!window._feedCache&&lst?.data) window._feedCache=lst.data;
     if(dates?.data&&!window._feedFullCountByDate){

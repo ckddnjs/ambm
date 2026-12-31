@@ -818,7 +818,7 @@ async function _loadBfAttendees(){
   // 비회원 로드 (게스트모드 제외)
   const guestModeNames=await _loadGuestModeNames();
   const memberNames=new Set((users||[]).map(u=>u.name));
-  const{data:gMatches}=await sb.from('matches').select('a1_name,a2_name,b1_name,b2_name,a1_id,a2_id,b1_id,b2_id').eq('status','approved');
+  const{data:gMatches}=await fetchAllRows(()=>sb.from('matches').select('a1_name,a2_name,b1_name,b2_name,a1_id,a2_id,b1_id,b2_id').eq('status','approved'));
   const guestSet=new Set();
   (gMatches||[]).forEach(m=>{
     [{n:m.a1_name,id:m.a1_id},{n:m.a2_name,id:m.a2_id},{n:m.b1_name,id:m.b1_id},{n:m.b2_name,id:m.b2_id}]

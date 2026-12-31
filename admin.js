@@ -150,7 +150,7 @@ async function bulkApprovePending(){
 async function renderAdminAll(){
   const el=document.getElementById('admin-content');
   el.innerHTML=`<div class="filter-row"><input class="form-input" type="search" id="adm-search" placeholder="검색..." oninput="filterAdminAll()" style="flex:2;"><select class="form-select" id="adm-type-f" onchange="filterAdminAll()"><option value="">전체 종목</option><option value="doubles">복식</option></select><select class="form-select" id="adm-stat-f" onchange="filterAdminAll()"><option value="">전체 상태</option><option value="pending">대기</option><option value="approved">승인</option><option value="rejected">반려</option></select></div><div id="adm-all-list"></div>`;
-  const{data:matches}=await sb.from('matches').select('*').order('created_at',{ascending:false});
+  const{data:matches}=await fetchAllRows(()=>sb.from('matches').select('*').order('created_at',{ascending:false}));
   el._allMatches=matches||[];filterAdminAll();
 }
 function filterAdminAll(){
@@ -169,7 +169,7 @@ async function renderAdminMembers(){
   await _attachAdminEmails(users);
   const el=document.getElementById('admin-content');
   // 비회원(이름만 있는) 경기 목록에서 이름 추출
-  const{data:guestMatches}=await sb.from('matches').select('a1_name,a2_name,b1_name,b2_name,a1_id,a2_id,b1_id,b2_id').eq('status','approved');
+  const{data:guestMatches}=await fetchAllRows(()=>sb.from('matches').select('a1_name,a2_name,b1_name,b2_name,a1_id,a2_id,b1_id,b2_id').eq('status','approved'));
   const memberNames=new Set((users||[]).map(u=>u.name));
   // id 미연결 슬롯은 전부 표시 — 회원과 동명이면 오히려 최우선 연계 대상(가입 후 과거 기록 미연결 케이스)
   const guestNames=new Set();
@@ -1732,9 +1732,11 @@ async function renderAdminSeasonClose(){
   ]);
   const curStart=ssRes.data?.value||'(없음 · 전체기간)';
   const curSeason=parseInt(csRes.data?.value||'1')||1;
-  // 기본 새 시즌 시작일 = 오늘(KST)
+  // 기본 새 시즌 시작일 = 오늘(KST)에서 가장 가까운 분기 첫날 (시즌은 1·4·7·10월 1일 시작)
   const nowKST=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Seoul'}));
-  const todayISO=`${nowKST.getFullYear()}-${String(nowKST.getMonth()+1).padStart(2,'0')}-${String(nowKST.getDate()).padStart(2,'0')}`;
+  const qm=Math.floor(nowKST.getMonth()/3)*3;
+  const near=[new Date(nowKST.getFullYear(),qm,1),new Date(nowKST.getFullYear(),qm+3,1)].sort((a,b)=>Math.abs(a-nowKST)-Math.abs(b-nowKST))[0];
+  const defStart=`${near.getFullYear()}-${String(near.getMonth()+1).padStart(2,'0')}-01`;
 
   el.innerHTML=`
     <div style="padding-bottom:24px;">
@@ -1757,7 +1759,7 @@ async function renderAdminSeasonClose(){
 
       <div class="card" style="padding:14px;">
         <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:6px;">새 시즌 시작일 (이 날짜 이후 경기부터 랭킹 집계)</div>
-        <input id="season-new-start" type="date" value="${todayISO}" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-family:inherit;font-size:.9rem;margin-bottom:12px;">
+        <input id="season-new-start" type="date" value="${defStart}" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-family:inherit;font-size:.9rem;margin-bottom:12px;">
         <button onclick="adminSeasonPreview()" id="season-preview-btn" style="width:100%;padding:11px;border-radius:10px;border:1px solid var(--primary);background:var(--bg3);color:var(--primary);font-family:inherit;font-size:.88rem;font-weight:700;cursor:pointer;"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>미리보기 (청산액 계산 · 실행 안 함)</button>
       </div>
 
@@ -1798,6 +1800,8 @@ async function adminSeasonPreview(){
           <div style="background:var(--bg2);border-radius:8px;padding:9px;"><div style="color:var(--text-muted);margin-bottom:3px;">총 환급액</div><b style="color:var(--accent);">${(r.totalRefund||0).toLocaleString()}p</b></div>
         </div>
         <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:8px;">시즌 ${r.currentSeason} → ${r.newSeason} · 새 컷오프 ${r.newSeasonStart}</div>
+        ${r.pendingMatches?`<div style="font-size:.8rem;color:var(--danger);margin-bottom:8px;">시즌 ${r.currentSeason} 경기 ${r.pendingMatches}건이 승인 대기 중이에요. 먼저 처리해야 청산가에 반영돼요.</div>`:''}
+        ${r.newSeasonMatches?`<div style="font-size:.8rem;color:var(--danger);margin-bottom:8px;">${r.newSeasonStart} 이후 경기 ${r.newSeasonMatches}건이 이미 등록돼 청산가에 섞여 있어요.</div>`:''}
         <div style="max-height:260px;overflow-y:auto;margin-bottom:14px;">${rows}</div>
         <button onclick="adminSeasonExecute()" style="width:100%;padding:12px;border-radius:10px;border:none;background:var(--danger);color:#fff;font-family:inherit;font-size:.9rem;font-weight:700;cursor:pointer;"><svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg>시즌 마감 실행 (되돌릴 수 없음)</button>
       </div>`;
@@ -1814,7 +1818,7 @@ async function adminSeasonExecute(){
     onOk:async function(){
       const r=await _seasonCall(false);
       if(!r) return;
-      window._seasonStart=r.newSeasonStart; // 즉시 반영
+      window._seasonStart=r.newSeasonStart;window._currentSeason=r.newSeason; // 즉시 반영
       // 캐시 무효화 — 다음 렌더에서 새 시즌 기준 재계산
       window._smStocksCache=null;window._smAllPortfolioCache=null;window._smAllPortfolioCacheTime=0;
       addLog('season_close',ME.id);

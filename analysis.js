@@ -178,10 +178,10 @@ async function renderAnalysisPage(){
   wrap.innerHTML = `<div style="text-align:center;padding:40px 0;color:var(--text-muted);"><div class="spinner" style="margin:0 auto 12px;"></div>불러오는 중…</div>`;
 
   if(!window._allMatchesCache || !window._allMatchesCache.length){
-    const {data} = await sb.from('matches')
+    const {data} = await fetchAllRows(()=>sb.from('matches')
       .select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,created_at')
       .eq('status','approved')
-      .order('match_date',{ascending:false});
+      .order('match_date',{ascending:false}));
     window._allMatchesCache = data || [];
     if(typeof _allMatchesCache !== 'undefined') _allMatchesCache = window._allMatchesCache;
   }

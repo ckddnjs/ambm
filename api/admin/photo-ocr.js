@@ -33,7 +33,7 @@ export default async function handler(req, res) {
     // 회원 명단 + 과거 게스트 명부 (matches에서 id 없이 이름만 남은 선수들)
     const [{ data: members }, { data: mRows }] = await Promise.all([
       sbAdmin.from('profiles').select('name').not('name', 'in', '("관리자","테스트")'),
-      sbAdmin.from('matches').select('a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name').limit(2000),
+      sbAdmin.from('matches').select('a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name').or('a1_id.is.null,a2_id.is.null,b1_id.is.null,b2_id.is.null'),
     ]);
     const g = new Set();
     (mRows || []).forEach(r => {

@@ -34,6 +34,22 @@ let _explicitLogout=false; // 명시적 로그아웃 여부 (네트워크 오류
 let regMatchType='doubles', adminTab='pending', editMatchId='';
 
 let _allMatchesCache=[];window._allMatchesCache=_allMatchesCache;
+
+/* 전체 행 조회 (2026-12-31): Supabase는 한 번에 1000행까지만 준다 — 승인 경기가 1000건을 넘어 나머지가 말없이 빠졌다.
+   1000행씩 두 쪽을 동시에 받고, 더 있으면 이어서 받는다. make는 호출할 때마다 새 조회문을 만드는 함수.
+   쪽 사이 중복·누락이 없도록 마지막 정렬 기준으로 id를 붙인다. 반환은 {data,error}로 일반 조회와 같다. */
+async function fetchAllRows(make){
+  const SIZE=1000, page=i=>make().order('id',{ascending:true}).range(i*SIZE,(i+1)*SIZE-1);
+  const rows=[];
+  for(let i=0;;i+=2){
+    const res=await Promise.all([page(i),page(i+1)]);
+    for(const r of res){
+      if(r.error) return {data:null,error:r.error};
+      rows.push(...r.data);
+      if(r.data.length<SIZE) return {data:rows,error:null};
+    }
+  }
+}
 let commTab='all';
 let _directInputA=false, _directInputB=false;
 

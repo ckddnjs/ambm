@@ -143,7 +143,7 @@ async function renderComparePage(){
   const allUsers=await _getApprovedUsers();
   // _allMatchesCache가 없으면 직접 로드
   if(!_allMatchesCache||_allMatchesCache.length===0){
-    const{data:matches}=await sb.from('matches').select('*').eq('status','approved').order('match_date',{ascending:false});
+    const{data:matches}=await fetchAllRows(()=>sb.from('matches').select('*').eq('status','approved').order('match_date',{ascending:false}));
     _allMatchesCache=matches||[]; window._allMatchesCache=_allMatchesCache;
   }
   const allMatches=_allMatchesCache||[];

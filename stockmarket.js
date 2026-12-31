@@ -18,7 +18,7 @@ async function renderStockMarketPage(){
   {
     const toFetch=[];
     if(!window._allMatchesCache?.length)
-      toFetch.push(sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,created_at').eq('status','approved').then(({data:m})=>{window._allMatchesCache=m||[];}));
+      toFetch.push(fetchAllRows(()=>sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,created_at').eq('status','approved')).then(({data:m})=>{window._allMatchesCache=m||[];}));
     if(!window._profilesCache?.length)
       toFetch.push(sb.from('profiles').select(PROFILE_COLS).eq('status','approved').then(({data:u})=>{window._profilesCache=u||[];}));
     if(toFetch.length) await Promise.all(toFetch);
@@ -646,7 +646,7 @@ async function renderStockDetailPage(){
 
   // 매치 캐시 보장
   if(!window._allMatchesCache||!window._allMatchesCache.length){
-    const {data:m,error:_e0}=await sb.from('matches').select('id,match_type,match_date,a1_id,a2_id,b1_id,b2_id,score_a,score_b,status,created_at').eq('status','approved');
+    const {data:m,error:_e0}=await fetchAllRows(()=>sb.from('matches').select('id,match_type,match_date,a1_id,a2_id,b1_id,b2_id,score_a,score_b,status,created_at').eq('status','approved'));
     window._allMatchesCache=m||[];
   }
   if(!window._profilesCache||!window._profilesCache.length){
