@@ -6,6 +6,8 @@
    랭킹은 '지난 시즌 기록' 최종 랭킹과 같은 값(5경기 이상 중 순위)
    행: [이름, 이전 CI, 이번 CI, 이전 랭킹, 이번 랭킹, 이전 경기, 이번 경기, 상승률(%)] */
 const RISE_MIN_GAMES=20, RISE_NEWS_DAYS=30;
+/* 아직 공개하지 않는 시즌 (2026-12-31 사용자 요청). 공개할 때 숫자만 뺀다 */
+const RISE_HIDDEN_SEASONS=[3];
 /* 시즌2는 2026-09-27에 발표한 표를 그대로 둔다 */
 const RISE_TOP10_S2 = [
   ['류현준',1076,1177,25, 1,24,71,9.4],
@@ -28,6 +30,7 @@ const RISE_CHIP = [
 
 /** 해당 시즌의 상승률 TOP 10 행 (직전 시즌이 없으면 빈 배열). _ensureSeasonData() 뒤에 부른다 */
 function seasonRiseTop10(season, seasons){
+  if(RISE_HIDDEN_SEASONS.includes(season)) return [];
   if(season===2) return RISE_TOP10_S2;
   const cur=seasons.find(x=>x.season===season), prev=seasons.find(x=>x.season===season-1);
   if(!cur||!prev) return [];
