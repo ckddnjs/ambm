@@ -1,13 +1,13 @@
 /* ══════════════════════════════════════════════════
-   📈 시즌2 상승률 TOP 10 — 소식 탭 상단 고정 카드
-   시즌 마감 기준의 스냅샷이라 값을 박아 둔다. 다음 시즌에 갱신하려면
-   양 시즌 CI를 다시 뽑아 RISE_TOP10만 갈아끼우면 된다.
-   행: [이름, 시즌1 CI, 시즌2 CI, 시즌1 랭킹, 시즌2 랭킹, 시즌1 경기, 시즌2 경기, 상승률(%)]
-   기준: 승인 경기만 · 양 시즌 20경기 이상(해당 21명) 중 상위 10명
-         시즌1 2026-04-02~06-30 / 시즌2 2026-07-01~09-27
-   ⚠️ 가산점 상한이 시즌1 30점·시즌2 50점으로 달라, 30경기 이상 뛴 사람은
-      규칙 변경만으로 최대 20점을 얻는다(각주에 밝혀 둔다). */
-const RISE_TOP10 = [
+   📈 시즌 상승률 TOP 10 — 직전 시즌보다 종합점수(CI)가 많이 오른 순
+   · 홈 '지난 시즌 기록'의 시즌별 창에 계속 남는다(시즌3부터 경기 기록으로 자동 계산)
+   · 소식 탭에는 새 시즌 시작 후 RISE_NEWS_DAYS일 동안만 직전 시즌 것을 띄운다
+   기준: 승인 경기만 · 두 시즌 모두 RISE_MIN_GAMES경기 이상 · 오른 사람만
+   랭킹은 '지난 시즌 기록' 최종 랭킹과 같은 값(5경기 이상 중 순위)
+   행: [이름, 이전 CI, 이번 CI, 이전 랭킹, 이번 랭킹, 이전 경기, 이번 경기, 상승률(%)] */
+const RISE_MIN_GAMES=20, RISE_NEWS_DAYS=30;
+/* 시즌2는 2026-09-27에 발표한 표를 그대로 둔다 */
+const RISE_TOP10_S2 = [
   ['류현준',1076,1177,25, 1,24,71,9.4],
   ['김두범',1085,1138,20, 7,20,36,4.9],
   ['안치영',1075,1123,26,16,38,38,4.5],
@@ -26,27 +26,59 @@ const RISE_CHIP = [
   ['rgba(255,171,145,.16)','#FFAB91'],
 ];
 
-function riseBlockHTML(){
-  // 일반 성격의 내용이라 '전체'와 '일반' 탭에서만 보인다
-  return ''; // 2026-11-15 내림: 시즌2 기준 오래된 글 (사용자 요청). 다시 쓰려면 이 줄 삭제
-  if(commTab!=='all' && commTab!=='general') return '';
+/** 해당 시즌의 상승률 TOP 10 행 (직전 시즌이 없으면 빈 배열). _ensureSeasonData() 뒤에 부른다 */
+function seasonRiseTop10(season, seasons){
+  if(season===2) return RISE_TOP10_S2;
+  const cur=seasons.find(x=>x.season===season), prev=seasons.find(x=>x.season===season-1);
+  if(!cur||!prev) return [];
+  const users=window._profilesCache||[];
+  const rank=s=>_computeSeasonRanking(_seasonMatches(s), users, s.season).map((u,i)=>({...u,rk:i+1}));
+  const before=rank(prev);
+  return rank(cur).map(u=>{
+    // 비회원으로 뛰다 가입한 사람은 id가 바뀌므로 이름으로도 찾는다
+    const b=before.find(x=>x.id===u.id)||before.find(x=>x.name===u.name);
+    if(!b||b.games<RISE_MIN_GAMES||u.games<RISE_MIN_GAMES||u.ci<=b.ci) return null;
+    return {rate:(u.ci-b.ci)/b.ci, row:[u.name,b.ci,u.ci,b.rk,u.rk,b.games,u.games,((u.ci-b.ci)/b.ci*100).toFixed(1)]};
+  }).filter(Boolean).sort((a,b)=>b.rate-a.rate).slice(0,10).map(x=>x.row);
+}
+
+function riseCardHTML(season, rows){
+  if(!rows.length) return '';
   return `<div class="rise-card">
     <div class="rise-head">
-      <div class="rise-title"><svg class="ic" aria-hidden="true"><use href="#i-trend"/></svg>시즌2 상승률 TOP 10 <span class="rise-tag">20경기 이상</span></div>
-      <div class="rise-sub">시즌1 대비 종합점수(CI)가 가장 많이 오른 순서 · 괄호는 그 시즌 랭킹</div>
+      <div class="rise-title"><svg class="ic" aria-hidden="true"><use href="#i-trend"/></svg>시즌${season} 상승률 TOP 10 <span class="rise-tag">${RISE_MIN_GAMES}경기 이상</span></div>
+      <div class="rise-sub">시즌${season-1} 대비 종합점수(CI)가 많이 오른 순 · 괄호는 랭킹</div>
     </div>
     <div class="rise-grid">
       <div class="rise-hrow">
-        <span>#</span><span class="l">이름</span><span>시즌1</span><span>시즌2</span><span>증감</span><span>상승률</span>
+        <span>#</span><span class="l">이름</span><span>시즌${season-1}</span><span>시즌${season}</span><span>증감</span><span>상승률</span>
       </div>
-      ${riseRowsHTML()}
+      ${riseRowsHTML(rows)}
     </div>
   </div>`;
 }
 
+/* 소식 탭 자리: '전체'·'일반' 탭에서만. 계산이 끝나면 채운다 */
+function riseBlockHTML(){
+  return (commTab==='all'||commTab==='general') ? '<div id="rise-news"></div>' : '';
+}
+async function fillRiseNews(){
+  if(!document.getElementById('rise-news')) return;
+  try{
+    const start=await ensureSeasonStart();
+    const season=(window._currentSeason||1)-1;
+    if(!start||season<2) return;
+    if(Date.now()>new Date(start+'T00:00:00').getTime()+RISE_NEWS_DAYS*86400000) return;
+    const seasons=await _loadSeasonHistory();
+    await _ensureSeasonData();
+    const el=document.getElementById('rise-news'); // 기다리는 사이 다시 그려졌을 수 있다
+    if(el) el.innerHTML=riseCardHTML(season, seasonRiseTop10(season, seasons));
+  }catch(e){ console.warn('[rise]',e); }
+}
+
 /* 별도 페이지(시즌 상승률 표)와 같은 6열 구조 — 값 아래 괄호로 순위를 붙인다 */
-function riseRowsHTML(){
-  return RISE_TOP10.map((r,i)=>{
+function riseRowsHTML(rows){
+  return rows.map((r,i)=>{
     const [bg,fg] = RISE_CHIP[i] || ['rgba(255,255,255,.05)','#7B8A9C'];
     const d  = r[2]-r[1];
     const mv = r[3]-r[4];
@@ -90,6 +122,7 @@ function _awardRecFill(dates,ms){
 function _commPaint(el,posts){
   if(!posts||!posts.length){
     el.innerHTML=riseBlockHTML()+`<div class="empty-state"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg></div><div>아직 게시글이 없어요<br><span style="font-size:.82rem;">첫 글을 남겨보세요!</span></div></div>`;
+    fillRiseNews();
     return;
   }
   // 시상 글은 가장 최근 날짜 1개만 펼치고 나머지는 접는다
@@ -98,6 +131,7 @@ function _commPaint(el,posts){
   const _tm=posts.filter(p=>p.category==='team');
   window._teamLatestId=_tm.length?_tm.reduce((m,p)=>(p.created_at>m.created_at?p:m)).id:null;
   el.innerHTML=riseBlockHTML()+posts.map(p=>commPostHTML(p)).join('');
+  fillRiseNews();
 }
 async function renderCommunityPage(){
   markCommSeen();

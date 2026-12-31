@@ -1476,6 +1476,24 @@ function _computeSeasonRanking(matches, users, seasonNum){
   return arr.filter(u=>u.games>=5).sort((a,b)=>b.ci-a.ci||wr(b)-wr(a)||b.diff-a.diff||b.games-a.games);
 }
 
+async function _ensureSeasonData(){
+  // 전체 경기 캐시 보장 (지난 시즌은 _allMatchesCache에 포함됨)
+  if(!_allMatchesCache||!_allMatchesCache.length){
+    const{data:am}=await fetchAllRows(()=>sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status').eq('status','approved'));
+    _allMatchesCache=am||[]; window._allMatchesCache=_allMatchesCache;
+  }
+  if(!window._profilesCache||!window._profilesCache.length){
+    const{data:pc}=await sb.from('profiles').select(PROFILE_COLS).eq('status','approved'); window._profilesCache=pc||[];
+  }
+}
+/** 그 시즌 구간의 승인 경기 */
+function _seasonMatches(s){
+  return (_allMatchesCache||[]).filter(m=>{
+    const md=String(m.match_date||'').slice(0,10);
+    return m.status==='approved'&&(!s.start||md>=s.start)&&(!s.end||md<s.end);
+  });
+}
+
 async function openPastSeason(season){
   const body=document.getElementById('past-season-body');
   const titleEl=document.getElementById('past-season-title');
@@ -1487,19 +1505,11 @@ async function openPastSeason(season){
   const s=seasons.find(x=>x.season===season);
   if(!s){ if(body) body.innerHTML='<div style="text-align:center;padding:30px 0;color:var(--text-muted);">시즌 정보를 찾을 수 없습니다</div>'; return; }
 
-  // 전체 경기 캐시 보장 (지난 시즌은 _allMatchesCache에 포함됨)
-  if(!_allMatchesCache||!_allMatchesCache.length){
-    const{data:am}=await fetchAllRows(()=>sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status').eq('status','approved'));
-    _allMatchesCache=am||[]; window._allMatchesCache=_allMatchesCache;
-  }
-  if(!window._profilesCache||!window._profilesCache.length){
-    const{data:pc}=await sb.from('profiles').select(PROFILE_COLS).eq('status','approved'); window._profilesCache=pc||[];
-  }
-  const inRange=m=>{const md=String(m.match_date||'').slice(0,10); return (!s.start||md>=s.start)&&(!s.end||md<s.end);};
-  const matches=_allMatchesCache.filter(m=>m.status==='approved'&&inRange(m));
+  await _ensureSeasonData();
+  const matches=_seasonMatches(s);
   const ranked=_computeSeasonRanking(matches, window._profilesCache||[], season);
   const range=_seasonRangeLabel(s, _allMatchesCache);
-  if(body) body.innerHTML=_pastSeasonHtml(ranked, range, matches.length);
+  if(body) body.innerHTML=riseCardHTML(season, seasonRiseTop10(season, seasons))+_pastSeasonHtml(ranked, range, matches.length);
 }
 
 function _pastSeasonHtml(ranked, range, matchCount){
