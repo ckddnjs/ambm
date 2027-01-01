@@ -24,6 +24,7 @@ const GAME_SCHEMA = { type: 'object', required: ['sequence', 'round', 'court', '
   score_a: { type: 'integer', minimum: 0, maximum: 30 }, score_b: { type: 'integer', minimum: 0, maximum: 30 },
   b1: { type: 'string', minLength: 1, maxLength: NAME_MAX }, b2: { type: 'string', minLength: 1, maxLength: NAME_MAX },
   note: { type: 'string', maxLength: 200 },
+  group: { type: 'string', maxLength: 20, description: '조별 리그일 때만: 1조, 2조, 본선 · 준결승, 본선 · 3·4위전, 본선 · 결승. 기록 화면이 라운드 대신 이 이름으로 묶는다. 이 값이 있으면 비고는 비운다.' },
 }, additionalProperties: false };
 
 const TOOLS = [
@@ -90,7 +91,7 @@ const teamKey = (p1, p2, score) => `${[p1, p2].sort((a, b) => a.localeCompare(b,
 const matchKey = m => [teamKey(m.a1_name ?? m.a1, m.a2_name ?? m.a2, Number(m.score_a)), teamKey(m.b1_name ?? m.b1, m.b2_name ?? m.b2, Number(m.score_b))].sort().join('|');
 const normalizeGames = games => games.map(g => ({
   sequence: Number(g.sequence), round: Number(g.round), court: Number(g.court), a1: clean(g.a1, 60), a2: clean(g.a2, 60),
-  score_a: Number(g.score_a), score_b: Number(g.score_b), b1: clean(g.b1, 60), b2: clean(g.b2, 60), note: clean(g.note, 200) || null,
+  score_a: Number(g.score_a), score_b: Number(g.score_b), b1: clean(g.b1, 60), b2: clean(g.b2, 60), note: clean(g.note, 200) || null, group: clean(g.group, 60) || null,
 })).sort((a, b) => a.sequence - b.sequence);
 
 async function getActor(sb, name) {
@@ -130,7 +131,7 @@ async function validatePayload(sb, args) {
   if (!Array.isArray(args.games) || !args.games.length || args.games.length > MAX_GAMES) return { errors: [`경기는 1~${MAX_GAMES}개여야 합니다.`], warnings, matchDate, games: [], profileMap: {}, stats: [] };
   const games = normalizeGames(args.games), seqs = new Set(), roundCourts = new Set(), roundPlayers = new Map(), allNames = [];
   for (const g of games) {
-    const label = `${g.round}라운드 ${g.court}코트`, rc = `${g.round}:${g.court}`;
+    const label = `${g.group ? g.group + ' ' : ''}${g.round}라운드 ${g.court}코트`, rc = `${g.group || ''}:${g.round}:${g.court}`;
     if (!Number.isInteger(g.sequence) || g.sequence < 1) errors.push(`${label}: 순서가 올바르지 않습니다.`);
     if (seqs.has(g.sequence)) errors.push(`전체 순서 ${g.sequence}가 중복됐습니다.`); else seqs.add(g.sequence);
     if (!Number.isInteger(g.round) || g.round < 1 || !Number.isInteger(g.court) || g.court < 1) errors.push(`${label}: 라운드와 코트가 올바르지 않습니다.`);
@@ -142,10 +143,12 @@ async function validatePayload(sb, args) {
       if (NAME_BAD.test(name)) errors.push(`${label}: '${name}' 이름에 쓸 수 없는 기호(< > " ' \` & \\)가 있습니다.`);
     }
     if (g.note && NOTE_BAD.test(g.note)) errors.push(`${label}: 비고에 < > 기호는 쓸 수 없습니다.`);
+    if (g.group && (g.group.length > 20 || NAME_BAD.test(g.group))) errors.push(`${label}: 조 이름은 20자 이내, 기호(< > " ' \` & \\) 없이 써야 합니다.`);
     if (new Set(players).size !== 4) errors.push(`${label}: 동일 선수가 두 번 들어갔습니다.`);
     if (![g.score_a, g.score_b].every(n => Number.isInteger(n) && n >= 0 && n <= 30)) errors.push(`${label}: 점수는 0~30 정수여야 합니다.`);
     if (g.score_a === g.score_b) errors.push(`${label}: 무승부는 등록할 수 없습니다.`);
     if (Math.max(g.score_a, g.score_b) < 21) warnings.push(`${label}: 승리 점수가 21점보다 작습니다.`);
+    if (g.group) continue; // 조별 리그 종이의 번호는 코트별 순번이라 라운드 중복 출전을 따질 수 없다
     const used = roundPlayers.get(g.round) || new Set();
     for (const name of players) { if (used.has(name)) errors.push(`${g.round}라운드에 ${name} 선수가 중복 출전했습니다.`); used.add(name); }
     roundPlayers.set(g.round, used);
@@ -281,7 +284,7 @@ async function listMatches(sb, args) {
   if (batchId && !UUID.test(batchId)) return 'batch_id는 UUID 형식이어야 합니다.';
   const rows = [];
   for (let off = 0; rows.length < MAX_ROWS; off += 1000) {
-    let q = sb.from('matches').select('match_date,a1_name,a2_name,score_a,score_b,b1_name,b2_name,note,import_batch_id,sequence_no,round_no,court_no')
+    let q = sb.from('matches').select('match_date,a1_name,a2_name,score_a,score_b,b1_name,b2_name,note,group_name,import_batch_id,sequence_no,round_no,court_no')
       .eq('status', 'approved').order('match_date', { ascending: true }).order('created_at', { ascending: true }).order('id', { ascending: true }).range(off, off + 999);
     if (from) q = q.gte('match_date', from); if (to) q = q.lte('match_date', to); if (batchId) q = q.eq('import_batch_id', batchId);
     const { data, error } = await q; if (error) throw error; rows.push(...data); if (data.length < 1000) break;
@@ -291,7 +294,7 @@ async function listMatches(sb, args) {
   const result = (a, b) => a > b ? '승' : a < b ? '패' : '무', structured = args.structured === true;
   const lines = [structured ? '연번\t경기일자\t묶음ID\t순서\t라운드\t코트\t선수1\t선수2\t승패1\t점수1\t점수2\t승패2\t선수3\t선수4\t비고' : '연번\t경기일자\t선수1\t선수2\t승패1\t점수1\t점수2\t승패2\t선수3\t선수4\t비고'];
   list.forEach((m, i) => {
-    const base = [clean(m.a1_name), clean(m.a2_name), result(m.score_a, m.score_b), m.score_a, m.score_b, result(m.score_b, m.score_a), clean(m.b1_name), clean(m.b2_name), clean(m.note, 200)];
+    const base = [clean(m.a1_name), clean(m.a2_name), result(m.score_a, m.score_b), m.score_a, m.score_b, result(m.score_b, m.score_a), clean(m.b1_name), clean(m.b2_name), [clean(m.group_name), clean(m.note, 200)].filter(Boolean).join(' · ')];
     lines.push((structured ? [i + 1, m.match_date, m.import_batch_id || '', m.sequence_no || '', m.round_no || '', m.court_no || '', ...base] : [i + 1, m.match_date, ...base]).join('\t'));
   });
   return `새벽민턴 경기내역 ${range}${player ? ' · ' + player : ''} · ${list.length}경기 (승인된 경기만)\n${lines.join('\n')}${rows.length >= MAX_ROWS ? `\n※ 최대 ${MAX_ROWS}경기까지만 불러왔어요.` : ''}`;
@@ -315,13 +318,13 @@ async function commitScorecard(sb, actorName, keyHash, args) {
     match_type: 'doubles', match_date: check.matchDate, a1_id: check.profileMap[g.a1] || null, a1_name: g.a1, a2_id: check.profileMap[g.a2] || null, a2_name: g.a2,
     b1_id: check.profileMap[g.b1] || null, b1_name: g.b1, b2_id: check.profileMap[g.b2] || null, b2_name: g.b2, score_a: g.score_a, score_b: g.score_b,
     status, submitter_id: actor.id, submitter_name: actor.name, note: g.note, admin_note: null, approved_at: status === 'approved' ? created : null, approved_by: status === 'approved' ? actor.id : null,
-    import_batch_id: batchId, sequence_no: g.sequence, round_no: g.round, court_no: g.court, created_at: created, updated_at: created,
+    import_batch_id: batchId, sequence_no: g.sequence, round_no: g.round, court_no: g.court, group_name: g.group, created_at: created, updated_at: created,
   }; });
-  const { data, error } = await sb.from('matches').insert(rows).select('match_date,a1_name,a2_name,score_a,score_b,b1_name,b2_name,status,import_batch_id,sequence_no,round_no,court_no,note');
+  const { data, error } = await sb.from('matches').insert(rows).select('match_date,a1_name,a2_name,score_a,score_b,b1_name,b2_name,status,import_batch_id,sequence_no,round_no,court_no,note,group_name');
   if (error) throw error; const inserted = (data || []).sort((a, b) => a.sequence_no - b.sequence_no);
   if (inserted.length !== rows.length) throw new Error(`재검증 실패: 요청 ${rows.length}경기, 저장 ${inserted.length}경기`);
   for (let i = 0; i < inserted.length; i++) { const a = inserted[i], b = check.games[i];
-    if (a.match_date !== check.matchDate || a.sequence_no !== b.sequence || a.round_no !== b.round || a.court_no !== b.court || a.a1_name !== b.a1 || a.a2_name !== b.a2 || a.b1_name !== b.b1 || a.b2_name !== b.b2 || a.score_a !== b.score_a || a.score_b !== b.score_b || (a.note || null) !== (b.note || null) || a.status !== status) throw new Error(`재검증 실패: ${b.sequence}번 경기 불일치`);
+    if (a.match_date !== check.matchDate || a.sequence_no !== b.sequence || a.round_no !== b.round || a.court_no !== b.court || a.a1_name !== b.a1 || a.a2_name !== b.a2 || a.b1_name !== b.b1 || a.b2_name !== b.b2 || a.score_a !== b.score_a || a.score_b !== b.score_b || (a.note || null) !== (b.note || null) || (a.group_name || null) !== (b.group || null) || a.status !== status) throw new Error(`재검증 실패: ${b.sequence}번 경기 불일치`);
   }
   return `새벽민턴 등록 완료\n묶음ID: ${batchId}\n경기일: ${check.matchDate}\n상태: ${status}\n등록자: ${actor.name}\n경기: ${inserted.length}개\n재검증: 모두 일치`;
 }
