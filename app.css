@@ -204,7 +204,9 @@ body.light-mode .mc-pv.up{color:#D2601F}body.light-mode .mc-pv.up2{color:#D23C3C
 .mc-pend-tag{font-size:.66rem;font-weight:700;color:var(--accent);text-align:center;padding:5px 0 0}
 /* 같은 날 라운드 묶음 제목: 테두리 없이 글자만 */
 .feed-grp-head{display:flex;align-items:baseline;gap:6px;padding:10px 2px 5px}
-.feed-grp-head b{font-size:.8rem;font-weight:800}
+.feed-grp-head b{font-size:.8rem;font-weight:800;flex-shrink:0}
+.feed-grp-adv{font-size:.72rem;color:var(--text-muted);line-height:1.45}
+.feed-grp-adv em{font-style:normal;font-weight:700;color:var(--text);white-space:nowrap}
 .mc-me-slot{width:10px;height:10px;display:flex;align-items:center;justify-content:center;font-size:.38rem;flex-shrink:0}
 /* 경기카드 점수행 */
 .mc-team{flex:1;min-width:0;display:flex;align-items:center;gap:4px;overflow:hidden}

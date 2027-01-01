@@ -332,6 +332,22 @@ function clearFeedSearch(){
   renderFeed();
 }
 
+/* ── 조 제목 옆 본선 진출 팀(2027-01-01 사용자 지시): 그날 「본선」 경기에 나온 팀을 조 순위(승→득실) 순으로.
+   검색·더보기로 일부 경기만 보여도 맞게, 그날 전체 경기(캐시)로 센다 ── */
+function _feedGroupAdvHTML(dateStr,group,fallback){
+  if(!group||group.startsWith('본선')) return '';
+  const day=a=>(a||[]).filter(m=>m.match_date===dateStr&&(m.status||'approved')==='approved');
+  let ms=day(window._allMatchesCache); if(!ms.some(m=>m.group_name)) ms=day(fallback);
+  const key=(a,b)=>[a,b].filter(Boolean).sort().join('|');
+  const fin=new Set(); ms.filter(m=>(m.group_name||'').startsWith('본선')).forEach(m=>{ fin.add(key(m.a1_name,m.a2_name)); fin.add(key(m.b1_name,m.b2_name)); });
+  if(!fin.size) return '';
+  const st={};
+  const add=(a,b,d)=>{ const k=key(a,b), r=st[k]||(st[k]={k,n:[a,b].filter(Boolean).join('·'),w:0,d:0}); if(d>0) r.w++; r.d+=d; };
+  ms.filter(m=>m.group_name===group).forEach(m=>{ const d=(+m.score_a||0)-(+m.score_b||0); add(m.a1_name,m.a2_name,d); add(m.b1_name,m.b2_name,-d); });
+  const adv=Object.values(st).filter(r=>fin.has(r.k)).sort((x,y)=>y.w-x.w||y.d-x.d||x.n.localeCompare(y.n,'ko'));
+  return adv.length?`<span class="feed-grp-adv">본선 진출 ${adv.map(r=>`<em>${escHtml(r.n)}</em>`).join(', ')}</span>`:'';
+}
+
 /* ── 날짜별 그룹핑 렌더 ── */
 function renderMatchesWithDateHeaders(matches, fullCountByDate){
   // 날짜별 경기 수: fullCountByDate가 있으면 전체 기준, 없으면 현재 slice 기준
@@ -353,7 +369,7 @@ function renderMatchesWithDateHeaders(matches, fullCountByDate){
     if(d!==lastDate){ html+=feedDateHeader(d,countByDate[d])+_feedDayMvpHTML(d,matches); lastDate=d; lastRound=null; }
     if(dayHasGroup[d]){
       const g=m.group_name||'그 외';
-      if(g!==lastRound){ html+=`<div class="feed-grp-head"><b>${escHtml(g)}</b></div>`; lastRound=g; }
+      if(g!==lastRound){ html+=`<div class="feed-grp-head"><b>${escHtml(g)}</b>${_feedGroupAdvHTML(d,g,matches)}</div>`; lastRound=g; }
     }else if(dayHasRound[d]){
       const r=m.round_no||0;
       if(r!==lastRound){ html+=`<div class="feed-grp-head"><b>${r?r+'라운드':'그 외'}</b></div>`; lastRound=r; }
@@ -389,7 +405,7 @@ function _feedDayMvp(dateStr,fallback){
   const arr=Object.values(st); if(!arr.length) return null;
   // 2026-12-13 사용자 결정: 승률 → 다승 → 득실, 셋 다 같으면 공동
   const wr=r=>r.w/(r.w+r.l||1);
-  arr.sort((x,y)=>wr(y)-wr(x)||y.w-x.w||y.d-x.d);
+  arr.sort((x,y)=>wr(y)-wr(x)||y.w-x.w||y.d-x.d||String(x.nm||'').localeCompare(String(y.nm||''),'ko')); // 동점이면 가나다순(2027-01-01) — 화면마다 공동 1위 순서가 달랐다
   const top=arr[0]; if(!top.w) return null;
   return arr.filter(r=>wr(r)===wr(top)&&r.w===top.w&&r.d===top.d);
 }
@@ -457,7 +473,7 @@ async function renderDateSummaryContent(dateStr){
   // 정렬 = MVP와 같은 기준: 승률 → 다승 → 득실 (2026-12-13, 이전 2026-10-05는 승수 → 득실차 → 승률)
   const sortByWR=arr=>[...arr].sort((a,b)=>{
     const wrA=a.wins/(a.wins+a.losses||1), wrB=b.wins/(b.wins+b.losses||1);
-    return wrB-wrA||b.wins-a.wins||b.diff-a.diff; // 2026-12-13: 승률 → 다승 → 득실
+    return wrB-wrA||b.wins-a.wins||b.diff-a.diff||String(a.name).localeCompare(String(b.name),'ko'); // 2026-12-13: 승률 → 다승 → 득실
   });
   // MVP는 경기 내역 카드와 같은 기준(_feedDayMvp: 승률→다승→득실, 동률 공동). 비회원은 이름으로 맞춘다
   const mvps=_feedDayMvp(dateStr,allM)||[];
@@ -510,7 +526,7 @@ function _dsRankRows(ms,users){
   ms.forEach(m=>{ const a=+m.score_a||0,b=+m.score_b||0; if(a===b) return;
     add(m.a1_id,m.a1_name,a>b,a-b); add(m.a2_id,m.a2_name,a>b,a-b); add(m.b1_id,m.b1_name,b>a,b-a); add(m.b2_id,m.b2_name,b>a,b-a); });
   const wr=r=>r.w/(r.w+r.l||1);
-  const arr=Object.values(st).sort((x,y)=>wr(y)-wr(x)||y.w-x.w||y.d-x.d);
+  const arr=Object.values(st).sort((x,y)=>wr(y)-wr(x)||y.w-x.w||y.d-x.d||String(x.name).localeCompare(String(y.name),'ko'));
   const same=(a,b)=>!!(a&&b)&&a.w===b.w&&a.d===b.d&&a.l===b.l; let rank=0;
   arr.forEach((r,i)=>{ if(i===0||!same(r,arr[i-1])) rank=i+1; r.rank=rank; r.tied=same(r,arr[i-1])||same(r,arr[i+1]); });
   return arr;

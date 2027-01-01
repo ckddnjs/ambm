@@ -43,7 +43,7 @@ async function renderDashboard(){
   // 경기 캐시: 30초 이내면 재조회 생략
   const _now=Date.now();
   if(!window._matchCacheTime||_now-window._matchCacheTime>30000||!_allMatchesCache.length){
-    const{data:allMatches}=await fetchAllRows(()=>sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at,round_no,court_no').eq('status','approved').order('match_date',{ascending:false}).order('created_at',{ascending:false}));
+    const{data:allMatches}=await fetchAllRows(()=>sb.from('matches').select('id,match_type,match_date,a1_id,a1_name,a2_id,a2_name,b1_id,b1_name,b2_id,b2_name,score_a,score_b,status,note,admin_note,submitter_id,submitter_name,approved_at,created_at,round_no,court_no,sequence_no,group_name').eq('status','approved').order('match_date',{ascending:false}).order('created_at',{ascending:false}));
     _allMatchesCache=allMatches||[];window._allMatchesCache=_allMatchesCache;
     window._matchCacheTime=_now;
     window._profilesCache=null; // 경기 새로 불러오면 프로필도 갱신
@@ -63,7 +63,7 @@ async function renderDashboard(){
   const excludedIds=new Set((allUsers||[]).filter(u=>u.exclude_stats).map(u=>u.id));
   const uStats={};
   // 회원 초기화
-  (allUsers||[]).filter(u=>!u.exclude_stats).forEach(u=>uStats[u.id]={id:u.id,games:0,wins:0,diff:0,scored:0,conceded:0,closeWins:0});
+  (allUsers||[]).filter(u=>!u.exclude_stats).forEach(u=>uStats[u.id]={id:u.id,name:u.name,games:0,wins:0,diff:0,scored:0,conceded:0,closeWins:0});
   _allMatchesCache.filter(inSeason).forEach(m=>{ // 시즌 경기만
     const aWin=m.score_a>m.score_b;
     const isClose=Math.abs(m.score_a-m.score_b)<=3;
@@ -83,7 +83,7 @@ async function renderDashboard(){
      {id:m.b2_id,name:m.b2_name,win:!aWin,s:m.score_b,c:m.score_a}]
     .filter(p=>!p.id&&p.name&&!guestModeNames.has(p.name)).forEach(p=>{
       const key='name:'+p.name;
-      if(!uStats[key]) uStats[key]={id:key,games:0,wins:0,diff:0,scored:0,conceded:0,closeWins:0};
+      if(!uStats[key]) uStats[key]={id:key,name:p.name,games:0,wins:0,diff:0,scored:0,conceded:0,closeWins:0};
       uStats[key].games++;
       if(p.win){uStats[key].wins++;if(isClose)uStats[key].closeWins++;}
       uStats[key].scored+=p.s;uStats[key].conceded+=p.c;
@@ -104,7 +104,7 @@ async function renderDashboard(){
   const myDiffRank=stats.total.games>=MIN_G?diffRanked.findIndex(u=>u.id===playerId)+1:0;
   const myGamesRank=stats.total.games>=MIN_G?gamesRanked.findIndex(u=>u.id===playerId)+1:0;
   const total=rankedAll.length;
-  const ciRanked=[...rankedAll].sort((a,b)=>b.ci-a.ci||wrOf(b)-wrOf(a)||(b.diff-a.diff)||(b.games-a.games));
+  const ciRanked=[...rankedAll].sort((a,b)=>b.ci-a.ci||wrOf(b)-wrOf(a)||(b.diff-a.diff)||(b.games-a.games)||String(a.name||'').localeCompare(String(b.name||''),'ko'));
   const myCIRank=stats.total.games>=MIN_G?ciRanked.findIndex(u=>u.id===playerId)+1:0;
 
   const ci=calcCI(stats.total.wins,stats.total.games,stats.total.diff||0,uStats[playerId]?.closeWins||0);
@@ -679,7 +679,7 @@ function renderMvpPodium(allMatches, users) {
 
   var qualified=Object.values(uStats).filter(u=>u.games>=5);
   var wr=u=>u.games>0?u.wins/u.games:0;
-  qualified.sort((a,b)=>b.ci-a.ci||wr(b)-wr(a)||b.diff-a.diff||b.games-a.games);
+  qualified.sort((a,b)=>b.ci-a.ci||wr(b)-wr(a)||b.diff-a.diff||b.games-a.games||String(a.name||'').localeCompare(String(b.name||''),'ko'));
   var top3=qualified.slice(0,3);
 
   if(!top3.length){
@@ -977,7 +977,7 @@ function renderRankTable(allMatches){
   Object.values(userStats).forEach(u=>{u.diff=u.scored-u.conceded;u.ci=calcCI(u.wins,u.games,u.diff,u.closeWins);});
   let sorted=Object.values(userStats).filter(u=>u.games>0);
   const wr=u=>u.games>0?u.wins/u.games:0;
-  const multiSort=(keys)=>(a,b)=>{for(const k of keys){const d=k(b)-k(a);if(d!==0)return d;}return 0;};
+  const multiSort=(keys)=>(a,b)=>{for(const k of keys){const d=k(b)-k(a);if(d!==0)return d;}return String(a.name||'').localeCompare(String(b.name||''),'ko');};
   if(sortBy==='winrate') sorted.sort(multiSort([wr,u=>u.wins,u=>u.diff,u=>u.games]));
   else if(sortBy==='wins') sorted.sort(multiSort([u=>u.wins,wr,u=>u.diff,u=>u.games]));
   else if(sortBy==='diff') sorted.sort(multiSort([u=>u.diff,wr,u=>u.wins,u=>u.games]));
@@ -1473,7 +1473,7 @@ function _computeSeasonRanking(matches, users, seasonNum){
   });
   const arr=Object.values(st).map(u=>{u.diff=u.scored-u.conceded;u.ci=calcCI(u.wins,u.games,u.diff,u.closeWins,seasonNum);u.wr=u.games>0?u.wins/u.games:0;return u;});
   const wr=u=>u.wr;
-  return arr.filter(u=>u.games>=5).sort((a,b)=>b.ci-a.ci||wr(b)-wr(a)||b.diff-a.diff||b.games-a.games);
+  return arr.filter(u=>u.games>=5).sort((a,b)=>b.ci-a.ci||wr(b)-wr(a)||b.diff-a.diff||b.games-a.games||String(a.name||'').localeCompare(String(b.name||''),'ko'));
 }
 
 async function _ensureSeasonData(){
@@ -1783,7 +1783,7 @@ function renderBump(){
 
   const ciSort=(a,b)=>{
     const wr=u=>u.games>0?u.wins/u.games:0;
-    return (b.ci-a.ci)||(wr(b)-wr(a))||(b.diff-a.diff)||(b.games-a.games)||String(b.id).localeCompare(String(a.id));
+    return (b.ci-a.ci)||(wr(b)-wr(a))||(b.diff-a.diff)||(b.games-a.games)||String(a.name||'').localeCompare(String(b.name||''),'ko')||String(b.id).localeCompare(String(a.id));
   };
   const nameOf={}, avatarOf={};
   const weekRank=weekStarts.map(ws=>{

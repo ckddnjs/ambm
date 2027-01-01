@@ -873,7 +873,7 @@ function _anSeasonRanked(opt){
   });
   Object.values(st).forEach(u=>{u.diff=u.scored-u.conceded;u.ci=calcCI(u.wins,u.games,u.diff,u.closeWins);});
   const wr=u=>u.games?u.wins/u.games:0;
-  return Object.values(st).filter(u=>u.games>=5).sort((a,b)=>b.ci-a.ci||wr(b)-wr(a)||b.diff-a.diff||b.games-a.games);
+  return Object.values(st).filter(u=>u.games>=5).sort((a,b)=>b.ci-a.ci||wr(b)-wr(a)||b.diff-a.diff||b.games-a.games||String(a.name||'').localeCompare(String(b.name||''),'ko'));
 }
 function _anMvpPodiumHTML(opt){
   const top3=_anSeasonRanked(opt).slice(0,3);
