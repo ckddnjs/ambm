@@ -651,7 +651,7 @@ function renderMvpPodium(allMatches, users) {
     .forEach(p=>{
       if(!uStats[p.id]){
         var u=userMap[p.id];
-        var nm=u?u.name:p.id;
+        var nm=u?u.name:_matchNameOf(m,p.id);
         uStats[p.id]={id:p.id,name:nm,games:0,wins:0,diff:0,scored:0,conceded:0,closeWins:0};
       }
       uStats[p.id].games++;
@@ -1448,6 +1448,12 @@ async function renderPastSeasonCard(){
   }).join('');
 }
 
+/** 승인 대기 등 프로필 목록에 없는 회원은 경기 기록에 적힌 이름을 쓴다(아이디 노출 방지) */
+function _matchNameOf(m,id){
+  for(const k of ['a1','a2','b1','b2']) if(m[k+'_id']===id) return m[k+'_name']||'이름 미확인';
+  return '이름 미확인';
+}
+
 /** 날짜구간 경기로 회원+비회원 랭킹 집계 (renderMvpPodium와 동일 기준) */
 function _computeSeasonRanking(matches, users, seasonNum){
   const excludeIds=new Set((users||[]).filter(u=>u.exclude_stats).map(u=>u.id));
@@ -1460,7 +1466,7 @@ function _computeSeasonRanking(matches, users, seasonNum){
     [{id:m.a1_id,win:aWin,s:m.score_a,c:m.score_b},{id:m.a2_id,win:aWin,s:m.score_a,c:m.score_b},
      {id:m.b1_id,win:!aWin,s:m.score_b,c:m.score_a},{id:m.b2_id,win:!aWin,s:m.score_b,c:m.score_a}]
     .filter(p=>p.id&&!excludeIds.has(p.id)).forEach(p=>{
-      if(!st[p.id]){const u=userMap[p.id];st[p.id]={id:p.id,name:u?u.name:p.id,avatar:u?.avatar_url||'',games:0,wins:0,scored:0,conceded:0,closeWins:0};}
+      if(!st[p.id]){const u=userMap[p.id];st[p.id]={id:p.id,name:u?u.name:_matchNameOf(m,p.id),avatar:u?.avatar_url||'',games:0,wins:0,scored:0,conceded:0,closeWins:0};}
       st[p.id].games++; if(p.win){st[p.id].wins++;if(isClose)st[p.id].closeWins++;} st[p.id].scored+=p.s; st[p.id].conceded+=p.c;
     });
     [{id:m.a1_id,name:m.a1_name,win:aWin,s:m.score_a,c:m.score_b},{id:m.a2_id,name:m.a2_name,win:aWin,s:m.score_a,c:m.score_b},

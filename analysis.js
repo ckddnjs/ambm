@@ -695,7 +695,7 @@ function _anAllAggregate(pass){
   const players=new Map(), pairs=new Map(), h2h=new Map();
   const days=new Set();
   let total=0;
-  const P=id=>{ if(!players.has(id)){const u=users.find(x=>x.id===id); players.set(id,{id,name:u?.name||'?',avatar:u?.avatar_url||'',games:[],partner:new Set()});} return players.get(id); };
+  const P=(id,m)=>{ if(!players.has(id)){const u=users.find(x=>x.id===id); players.set(id,{id,name:u?.name||(m?_matchNameOf(m,id):'?'),avatar:u?.avatar_url||'',games:[],partner:new Set()});} return players.get(id); };
   const ms=(window._allMatchesCache||[]).filter(m=>m.status==='approved'&&pass(m))
     .slice().sort((a,b)=>String(a.match_date).localeCompare(String(b.match_date))||String(a.created_at||'').localeCompare(String(b.created_at||'')));
   ms.forEach(m=>{
@@ -704,8 +704,8 @@ function _anAllAggregate(pass){
     const aWin=m.score_a>m.score_b, diffA=m.score_a-m.score_b;
     const A=[m.a1_id,m.a2_id].filter(id=>id&&!ex.has(id));
     const B=[m.b1_id,m.b2_id].filter(id=>id&&!ex.has(id));
-    A.forEach(id=>P(id).games.push({win:aWin,diff:diffA}));
-    B.forEach(id=>P(id).games.push({win:!aWin,diff:-diffA}));
+    A.forEach(id=>P(id,m).games.push({win:aWin,diff:diffA}));
+    B.forEach(id=>P(id,m).games.push({win:!aWin,diff:-diffA}));
     const addPair=(T,won)=>{ if(T.length!==2) return;
       T.forEach((id,i)=>P(id).partner.add(T[1-i]));
       const k=T.slice().sort().join('|');
@@ -867,7 +867,7 @@ function _anSeasonRanked(opt){
      {id:m.b1_id,win:!aWin,s:m.score_b,c:m.score_a},{id:m.b2_id,win:!aWin,s:m.score_b,c:m.score_a}]
     .filter(x=>x.id&&!ex.has(x.id)).forEach(x=>{
       const u=userMap[x.id];
-      if(!st[x.id]) st[x.id]={id:x.id,name:u?u.name:x.id,avatar:u?.avatar_url||'',games:0,wins:0,scored:0,conceded:0,closeWins:0};
+      if(!st[x.id]) st[x.id]={id:x.id,name:u?u.name:_matchNameOf(m,x.id),avatar:u?.avatar_url||'',games:0,wins:0,scored:0,conceded:0,closeWins:0};
       const o=st[x.id]; o.games++; if(x.win){o.wins++; if(close) o.closeWins++;} o.scored+=x.s; o.conceded+=x.c;
     });
   });
